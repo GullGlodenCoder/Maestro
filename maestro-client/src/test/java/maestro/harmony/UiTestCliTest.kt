@@ -65,7 +65,7 @@ class UiTestCliTest {
 
         cli.screenCap()
 
-        verify { hdc.shell("screenCap -p /data/local/tmp/maestro_screen.png") }
+        verify { hdc.shell("uitest screenCap -p /data/local/tmp/maestro_screen.png") }
     }
 
     @Test

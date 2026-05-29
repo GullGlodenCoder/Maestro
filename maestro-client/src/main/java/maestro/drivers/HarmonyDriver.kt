@@ -30,9 +30,12 @@ import maestro.TreeNode
 import maestro.ViewHierarchy
 import maestro.device.Device
 import maestro.device.DeviceOrientation
+import maestro.device.Platform
+import maestro.harmony.HarmonyHierarchyParser
 import maestro.harmony.HdcClient
 import maestro.harmony.UiTestCli
 import okio.Sink
+import okio.buffer
 import org.slf4j.LoggerFactory
 import java.io.File
 
@@ -60,6 +63,7 @@ class HarmonyDriver(
 ) : Driver {
 
     private var open = false
+    private val hierarchyParser = HarmonyHierarchyParser()
 
     // -------------------------------------------------------------------------
     // Fully implemented methods
@@ -89,7 +93,7 @@ class HarmonyDriver(
 
     override fun isShutdown(): Boolean = !open
 
-    override fun capabilities(): List<Capability> = emptyList()
+    override fun capabilities(): List<Capability> = listOf(Capability.FAST_HIERARCHY)
 
     override fun clearKeychain() {
         // No-op — matches Android driver behaviour
@@ -102,14 +106,29 @@ class HarmonyDriver(
     // Methods deferred to P3 (screen / hierarchy)
     // -------------------------------------------------------------------------
 
-    override fun deviceInfo(): DeviceInfo =
-        notYet("deviceInfo")
+    override fun deviceInfo(): DeviceInfo {
+        val tree = hierarchyParser.parse(uiTest.dumpLayout())
+        // Root bounds "[0,0][1320,2120]" → width=1320, height=2120
+        val bounds = tree.attributes["bounds"] ?: "[0,0][0,0]"
+        val (w, h) = parseBoundsSize(bounds)
+        return DeviceInfo(
+            platform = Platform.HARMONY,
+            widthPixels = w,
+            heightPixels = h,
+            widthGrid = w,
+            heightGrid = h,
+        )
+    }
 
-    override fun contentDescriptor(excludeKeyboardElements: Boolean): TreeNode =
-        notYet("contentDescriptor")
+    override fun contentDescriptor(excludeKeyboardElements: Boolean): TreeNode {
+        val tree = hierarchyParser.parse(uiTest.dumpLayout())
+        return if (excludeKeyboardElements) tree.excludeKeyboardElements() ?: tree else tree
+    }
 
-    override fun takeScreenshot(out: Sink, compressed: Boolean): Unit =
-        notYet("takeScreenshot")
+    override fun takeScreenshot(out: Sink, compressed: Boolean) {
+        val bytes = uiTest.screenCap()
+        out.buffer().use { it.write(bytes) }
+    }
 
     // -------------------------------------------------------------------------
     // Methods deferred to P5 (input)
@@ -190,6 +209,39 @@ class HarmonyDriver(
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Recursively remove any subtree rooted at a HarmonyOS IME/keyboard window.
+     * The IME window is identified by bundleName == "com.huawei.hmos.inputmethod".
+     * Returns null if this node itself is the keyboard root (so the caller can drop it).
+     */
+    private fun TreeNode.excludeKeyboardElements(): TreeNode? {
+        val bundleName = attributes["bundleName"]
+        if (bundleName == "com.huawei.hmos.inputmethod") return null
+
+        val filteredChildren = children.mapNotNull { it.excludeKeyboardElements() }
+        return TreeNode(
+            attributes = attributes,
+            children = filteredChildren,
+            clickable = clickable,
+            enabled = enabled,
+            focused = focused,
+            checked = checked,
+            selected = selected,
+        )
+    }
+
+    /**
+     * Parse a `[x1,y1][x2,y2]` bounds string and return Pair(width, height).
+     * e.g. "[0,0][1320,2120]" → (1320, 2120).
+     */
+    private fun parseBoundsSize(bounds: String): Pair<Int, Int> {
+        // Pattern: "[x1,y1][x2,y2]"
+        val regex = Regex("""\[(\d+),(\d+)]\[(\d+),(\d+)]""")
+        val match = regex.find(bounds) ?: return Pair(0, 0)
+        val (x1, y1, x2, y2) = match.destructured
+        return Pair(x2.toInt() - x1.toInt(), y2.toInt() - y1.toInt())
+    }
 
     private fun <T> notYet(method: String): T =
         throw UnsupportedOperationException("HarmonyDriver: $method not yet implemented")

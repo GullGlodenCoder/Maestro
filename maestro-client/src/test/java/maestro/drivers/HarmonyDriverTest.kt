@@ -4,12 +4,16 @@ import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import maestro.Capability
 import maestro.device.Device
+import maestro.device.Platform
 import maestro.harmony.HdcClient
 import maestro.harmony.ProcessResult
 import maestro.harmony.UiTestCli
+import okio.Buffer
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.io.File
 
 class HarmonyDriverTest {
 
@@ -18,6 +22,11 @@ class HarmonyDriverTest {
     // -------------------------------------------------------------------------
 
     private val SERIAL = "TEST_SERIAL_001"
+
+    /** The fixture JSON shipped with the test resources. */
+    private val fixtureJson: String by lazy {
+        this::class.java.getResource("/harmony/hierarchy-sample.json")!!.readText()
+    }
 
     /** Create an HdcClient that always returns success (no real process). */
     private fun fakeHdc(serial: String = SERIAL): HdcClient =
@@ -33,6 +42,27 @@ class HarmonyDriverTest {
     ): HarmonyDriver {
         val hdc = fakeHdc(serial)
         val uiTest = UiTestCli(hdc)
+        return HarmonyDriver(
+            hdc = hdc,
+            uiTest = uiTest,
+            listTargetsFn = { connectedSerials.map { s -> s to Device.DeviceType.REAL } },
+        )
+    }
+
+    /**
+     * Build a HarmonyDriver whose [UiTestCli] is fully mocked so no real hdc is invoked.
+     * [dumpLayoutJson] is returned by [UiTestCli.dumpLayout]; [screenCapBytes] by [UiTestCli.screenCap].
+     */
+    private fun buildDriverWithMockUiTest(
+        serial: String = SERIAL,
+        connectedSerials: List<String> = listOf(serial),
+        dumpLayoutJson: String = fixtureJson,
+        screenCapBytes: ByteArray = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
+    ): HarmonyDriver {
+        val hdc = fakeHdc(serial)
+        val uiTest = mockk<UiTestCli>(relaxed = true)
+        every { uiTest.dumpLayout() } returns dumpLayoutJson
+        every { uiTest.screenCap() } returns screenCapBytes
         return HarmonyDriver(
             hdc = hdc,
             uiTest = uiTest,
@@ -114,9 +144,9 @@ class HarmonyDriverTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun `capabilities returns empty list`() {
+    fun `capabilities includes FAST_HIERARCHY`() {
         val driver = buildDriver()
-        assertThat(driver.capabilities()).isEmpty()
+        assertThat(driver.capabilities()).contains(Capability.FAST_HIERARCHY)
     }
 
     // -------------------------------------------------------------------------
@@ -152,12 +182,6 @@ class HarmonyDriverTest {
     }
 
     @Test
-    fun `deviceInfo throws UnsupportedOperationException`() {
-        val driver = buildDriver()
-        assertThrows<UnsupportedOperationException> { driver.deviceInfo() }
-    }
-
-    @Test
     fun `tap throws UnsupportedOperationException`() {
         val driver = buildDriver()
         assertThrows<UnsupportedOperationException> { driver.tap(maestro.Point(0, 0)) }
@@ -175,10 +199,96 @@ class HarmonyDriverTest {
         assertThrows<UnsupportedOperationException> { driver.setLocation(0.0, 0.0) }
     }
 
+    // -------------------------------------------------------------------------
+    // Task 3.2 — contentDescriptor()
+    // -------------------------------------------------------------------------
+
     @Test
-    fun `takeScreenshot throws UnsupportedOperationException`() {
-        val driver = buildDriver()
-        val sink = mockk<okio.Sink>(relaxed = true)
-        assertThrows<UnsupportedOperationException> { driver.takeScreenshot(sink, false) }
+    fun `contentDescriptor parses fixture and returns tree with expected node`() {
+        val driver = buildDriverWithMockUiTest()
+        val tree = driver.contentDescriptor(excludeKeyboardElements = false)
+        val node = tree.aggregate().first { it.attributes["text"] == "卓易通" }
+        assertThat(node.attributes["resource-id"])
+            .isEqualTo("AppName_text__卓易通_mp53y50um9lege1p81e")
+        assertThat(node.attributes["bounds"]).isEqualTo("[300,690][433,732]")
+        assertThat(node.attributes["class"]).isEqualTo("Text")
+    }
+
+    @Test
+    fun `contentDescriptor with excludeKeyboardElements=false returns same tree`() {
+        val driver = buildDriverWithMockUiTest()
+        val tree = driver.contentDescriptor(excludeKeyboardElements = false)
+        assertThat(tree.aggregate()).isNotEmpty()
+    }
+
+    @Test
+    fun `contentDescriptor with excludeKeyboardElements=true returns non-null tree`() {
+        val driver = buildDriverWithMockUiTest()
+        val tree = driver.contentDescriptor(excludeKeyboardElements = true)
+        assertThat(tree).isNotNull()
+        assertThat(tree.aggregate()).isNotEmpty()
+    }
+
+    // -------------------------------------------------------------------------
+    // Task 3.3 — takeScreenshot()
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `takeScreenshot writes screenCap bytes to sink`() {
+        val expectedBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x00, 0x01, 0x02, 0x03)
+        val driver = buildDriverWithMockUiTest(screenCapBytes = expectedBytes)
+
+        val buffer = Buffer()
+        driver.takeScreenshot(buffer, compressed = false)
+
+        assertThat(buffer.readByteArray()).isEqualTo(expectedBytes)
+    }
+
+    @Test
+    fun `takeScreenshot compressed=true still writes bytes`() {
+        val expectedBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        val driver = buildDriverWithMockUiTest(screenCapBytes = expectedBytes)
+
+        val buffer = Buffer()
+        driver.takeScreenshot(buffer, compressed = true)
+
+        assertThat(buffer.readByteArray()).isEqualTo(expectedBytes)
+    }
+
+    // -------------------------------------------------------------------------
+    // Task 3.3 — deviceInfo()
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `deviceInfo returns HARMONY platform with correct dimensions from fixture`() {
+        val driver = buildDriverWithMockUiTest()
+        val info = driver.deviceInfo()
+
+        assertThat(info.platform).isEqualTo(Platform.HARMONY)
+        // Fixture root bounds: "[0,0][1320,2120]"
+        assertThat(info.widthPixels).isEqualTo(1320)
+        assertThat(info.heightPixels).isEqualTo(2120)
+        assertThat(info.widthGrid).isEqualTo(1320)
+        assertThat(info.heightGrid).isEqualTo(2120)
+    }
+
+    @Test
+    fun `deviceInfo parses non-zero-origin bounds correctly`() {
+        val customJson = """
+            {
+              "attributes": {
+                "bounds": "[100,200][500,900]",
+                "text": "", "type": "", "id": "", "key": "", "description": "",
+                "clickable": "", "enabled": "", "focused": "", "checked": "",
+                "selected": "", "scrollable": ""
+              },
+              "children": []
+            }
+        """.trimIndent()
+        val driver = buildDriverWithMockUiTest(dumpLayoutJson = customJson)
+        val info = driver.deviceInfo()
+
+        assertThat(info.widthPixels).isEqualTo(400)   // 500-100
+        assertThat(info.heightPixels).isEqualTo(700)  // 900-200
     }
 }

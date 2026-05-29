@@ -63,7 +63,7 @@ class UiTestCli(private val hdc: HdcClient) {
      * Uses `screenCap -p <path>` then `file recv`.
      */
     fun screenCap(): ByteArray {
-        hdc.shell("screenCap -p $SCREENCAP_REMOTE_PATH")
+        hdc.shell("uitest screenCap -p $SCREENCAP_REMOTE_PATH")
         val local = Files.createTempFile("maestro_screen", ".png").toFile()
         try {
             hdc.fileRecv(SCREENCAP_REMOTE_PATH, local)
