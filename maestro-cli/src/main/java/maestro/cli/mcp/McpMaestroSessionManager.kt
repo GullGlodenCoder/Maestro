@@ -15,7 +15,9 @@ import maestro.device.Device
 import maestro.device.Platform
 import maestro.drivers.AndroidDriver
 import maestro.drivers.CdpWebDriver
+import maestro.drivers.HarmonyDriver
 import maestro.drivers.IOSDriver
+import maestro.harmony.HdcClient
 import maestro.utils.CliInsights
 import maestro.utils.TempFileHandler
 import util.IOSDeviceType
@@ -74,9 +76,7 @@ internal class McpMaestroSessionManager : AutoCloseable {
             Platform.ANDROID -> createAndroidSession(device, streamDeviceType)
             Platform.IOS -> createIosSession(device, streamDeviceType)
             Platform.WEB -> createWebSession()
-            Platform.HARMONY -> throw UnsupportedOperationException(
-                "HarmonyOS is not yet supported by the MCP server"
-            )
+            Platform.HARMONY -> createHarmonySession(device, streamDeviceType)
         }
     }
 
@@ -87,6 +87,16 @@ internal class McpMaestroSessionManager : AutoCloseable {
         return McpMaestroSession(
             maestro = Maestro.android(driver),
             platform = "android",
+            streamDeviceType = streamDeviceType,
+            deviceId = device.instanceId,
+        )
+    }
+
+    private fun createHarmonySession(device: Device.Connected, streamDeviceType: StreamDeviceType): McpMaestroSession {
+        val driver = McpViewerDriver(HarmonyDriver(HdcClient(device.instanceId)), "harmony")
+        return McpMaestroSession(
+            maestro = Maestro.harmony(driver),
+            platform = "harmony",
             streamDeviceType = streamDeviceType,
             deviceId = device.instanceId,
         )

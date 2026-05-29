@@ -214,6 +214,7 @@ object ViewHierarchyFormatters {
     private fun createPlatformSchema(platform: String): Map<String, Any?> {
         return when (platform) {
             "android" -> createAndroidSchema()
+            "harmony" -> createAndroidSchema() // HarmonyHierarchyParser normalises to Android-style attributes
             "ios" -> createIOSSchema()
             else -> createIOSSchema() // Default to iOS if unknown
         }

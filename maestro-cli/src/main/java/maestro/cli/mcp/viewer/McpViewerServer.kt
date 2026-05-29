@@ -59,6 +59,7 @@ internal enum class StreamDeviceType(@JsonValue val wire: String) {
     ANDROID("android"),
     ANDROID_DEVICE("android_device"),
     IOS("ios"),
+    HARMONY("harmony"),
     ;
 
     companion object {
@@ -72,6 +73,7 @@ internal enum class StreamDeviceType(@JsonValue val wire: String) {
             device.platform == Platform.ANDROID && device.deviceType == Device.DeviceType.EMULATOR -> ANDROID
             device.platform == Platform.ANDROID && device.deviceType == Device.DeviceType.REAL -> ANDROID_DEVICE
             device.platform == Platform.IOS && device.deviceType == Device.DeviceType.SIMULATOR -> IOS
+            device.platform == Platform.HARMONY -> HARMONY
             else -> null
         }
     }
