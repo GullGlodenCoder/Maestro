@@ -180,7 +180,10 @@ class HarmonyDriverTest {
      * Every method confirmed as a GAP (no HarmonyOS hdc-shell mechanism) MUST throw
      * [UnsupportedOperationException] — never silently no-op. This test locks that contract
      * for all nine gap methods: setLocation, setOrientation, setProxy, resetProxy,
-     * setAirplaneMode, isAirplaneModeEnabled, startScreenRecording, setPermissions, addMedia.
+     * setAirplaneMode, isAirplaneModeEnabled, startScreenRecording, addMedia, and
+     * setPermissions with a NON-EMPTY map (a real grant request).
+     *
+     * Note: setPermissions with an EMPTY map is a deliberate no-op (see the separate test below).
      */
     @Test
     fun `all GAP methods throw UnsupportedOperationException`() {
@@ -197,12 +200,25 @@ class HarmonyDriverTest {
         assertThrows<UnsupportedOperationException> {
             driver.startScreenRecording(okio.Buffer())
         }
+        // setPermissions with a NON-EMPTY map (real grant request) must throw
         assertThrows<UnsupportedOperationException> {
             driver.setPermissions("com.example", mapOf("ohos.permission.CAMERA" to "allow"))
         }
         assertThrows<UnsupportedOperationException> {
             driver.addMedia(listOf(java.io.File("/tmp/test.jpg")))
         }
+    }
+
+    /**
+     * setPermissions with an EMPTY map must be a no-op (not throw).
+     * Users commonly pass `permissions: {}` in a flow to skip the grant step on HarmonyOS.
+     * See docs/harmonyos.md and the permissions: {} guidance.
+     */
+    @Test
+    fun `setPermissions with empty map is a no-op and does not throw`() {
+        val driver = buildDriverWithMockUiTest()
+        // must not throw — empty map means "skip permissions"
+        driver.setPermissions("com.example", emptyMap())
     }
 
     // -------------------------------------------------------------------------

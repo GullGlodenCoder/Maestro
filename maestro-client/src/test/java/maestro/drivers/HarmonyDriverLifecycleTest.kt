@@ -76,7 +76,9 @@ class HarmonyDriverLifecycleTest {
         driver.launchApp("com.huawei.hmos.calculator", emptyMap())
 
         verify(exactly = 1) {
-            hdc.shell("aa start -b com.huawei.hmos.calculator -a CalculatorAbility -m phone")
+            hdc.shell(
+                "aa start -b 'com.huawei.hmos.calculator' -a 'CalculatorAbility' -m 'phone'"
+            )
         }
     }
 
@@ -86,8 +88,8 @@ class HarmonyDriverLifecycleTest {
 
         verify(exactly = 1) {
             hdc.shell(
-                "aa start -b com.huawei.hmos.settings " +
-                    "-a com.huawei.hmos.settings.MainAbility -m phone_settings"
+                "aa start -b 'com.huawei.hmos.settings' " +
+                    "-a 'com.huawei.hmos.settings.MainAbility' -m 'phone_settings'"
             )
         }
     }
@@ -98,8 +100,20 @@ class HarmonyDriverLifecycleTest {
 
         verify(exactly = 1) {
             hdc.shell(
-                "aa start -b com.huawei.hmos.calculator -a CalculatorAbility -m phone" +
-                    " --ps env staging"
+                "aa start -b 'com.huawei.hmos.calculator' -a 'CalculatorAbility' -m 'phone'" +
+                    " --ps 'env' 'staging'"
+            )
+        }
+    }
+
+    @Test
+    fun `launchApp with String argument value containing spaces is shell-quoted`() {
+        driver.launchApp("com.huawei.hmos.calculator", mapOf("label" to "hello world"))
+
+        verify(exactly = 1) {
+            hdc.shell(
+                "aa start -b 'com.huawei.hmos.calculator' -a 'CalculatorAbility' -m 'phone'" +
+                    " --ps 'label' 'hello world'"
             )
         }
     }
@@ -110,8 +124,8 @@ class HarmonyDriverLifecycleTest {
 
         verify(exactly = 1) {
             hdc.shell(
-                "aa start -b com.huawei.hmos.calculator -a CalculatorAbility -m phone" +
-                    " --pi timeout 30"
+                "aa start -b 'com.huawei.hmos.calculator' -a 'CalculatorAbility' -m 'phone'" +
+                    " --pi 'timeout' 30"
             )
         }
     }
@@ -122,8 +136,8 @@ class HarmonyDriverLifecycleTest {
 
         verify(exactly = 1) {
             hdc.shell(
-                "aa start -b com.huawei.hmos.calculator -a CalculatorAbility -m phone" +
-                    " --pi timestamp 1700000000"
+                "aa start -b 'com.huawei.hmos.calculator' -a 'CalculatorAbility' -m 'phone'" +
+                    " --pi 'timestamp' 1700000000"
             )
         }
     }
@@ -134,8 +148,8 @@ class HarmonyDriverLifecycleTest {
 
         verify(exactly = 1) {
             hdc.shell(
-                "aa start -b com.huawei.hmos.calculator -a CalculatorAbility -m phone" +
-                    " --pb debug true"
+                "aa start -b 'com.huawei.hmos.calculator' -a 'CalculatorAbility' -m 'phone'" +
+                    " --pb 'debug' true"
             )
         }
     }
@@ -146,8 +160,8 @@ class HarmonyDriverLifecycleTest {
 
         verify(exactly = 1) {
             hdc.shell(
-                "aa start -b com.huawei.hmos.calculator -a CalculatorAbility -m phone" +
-                    " --pb verbose false"
+                "aa start -b 'com.huawei.hmos.calculator' -a 'CalculatorAbility' -m 'phone'" +
+                    " --pb 'verbose' false"
             )
         }
     }
@@ -159,13 +173,13 @@ class HarmonyDriverLifecycleTest {
             mapOf("name" to "test", "count" to 5, "flag" to true),
         )
 
-        // Verify the command contains all three flag types
+        // Verify the command contains all three flag types (quoted)
         verify(exactly = 1) {
             hdc.shell(match { cmd ->
-                cmd.startsWith("aa start -b com.huawei.hmos.calculator -a CalculatorAbility -m phone") &&
-                    cmd.contains("--ps name test") &&
-                    cmd.contains("--pi count 5") &&
-                    cmd.contains("--pb flag true")
+                cmd.startsWith("aa start -b 'com.huawei.hmos.calculator' -a 'CalculatorAbility' -m 'phone'") &&
+                    cmd.contains("--ps 'name' 'test'") &&
+                    cmd.contains("--pi 'count' 5") &&
+                    cmd.contains("--pb 'flag' true")
             })
         }
     }
@@ -185,14 +199,14 @@ class HarmonyDriverLifecycleTest {
     fun `stopApp emits aa force-stop command`() {
         driver.stopApp("com.huawei.hmos.calculator")
 
-        verify(exactly = 1) { hdc.shell("aa force-stop com.huawei.hmos.calculator") }
+        verify(exactly = 1) { hdc.shell("aa force-stop 'com.huawei.hmos.calculator'") }
     }
 
     @Test
     fun `stopApp uses exact bundle name`() {
         driver.stopApp("com.example.myapp")
 
-        verify(exactly = 1) { hdc.shell("aa force-stop com.example.myapp") }
+        verify(exactly = 1) { hdc.shell("aa force-stop 'com.example.myapp'") }
     }
 
     // =========================================================================
@@ -203,14 +217,14 @@ class HarmonyDriverLifecycleTest {
     fun `killApp emits aa force-stop command`() {
         driver.killApp("com.huawei.hmos.calculator")
 
-        verify(exactly = 1) { hdc.shell("aa force-stop com.huawei.hmos.calculator") }
+        verify(exactly = 1) { hdc.shell("aa force-stop 'com.huawei.hmos.calculator'") }
     }
 
     @Test
     fun `killApp uses exact bundle name`() {
         driver.killApp("com.example.myapp")
 
-        verify(exactly = 1) { hdc.shell("aa force-stop com.example.myapp") }
+        verify(exactly = 1) { hdc.shell("aa force-stop 'com.example.myapp'") }
     }
 
     // =========================================================================
@@ -222,8 +236,8 @@ class HarmonyDriverLifecycleTest {
         driver.clearAppState("com.huawei.hmos.calculator")
 
         verifyOrder {
-            hdc.shell("bm clean -n com.huawei.hmos.calculator -d")
-            hdc.shell("bm clean -n com.huawei.hmos.calculator -c")
+            hdc.shell("bm clean -n 'com.huawei.hmos.calculator' -d")
+            hdc.shell("bm clean -n 'com.huawei.hmos.calculator' -c")
         }
     }
 
@@ -239,24 +253,32 @@ class HarmonyDriverLifecycleTest {
     // =========================================================================
 
     @Test
-    fun `openLink emits aa start -U with the URI`() {
+    fun `openLink emits aa start -U with the URI shell-quoted`() {
         driver.openLink("https://www.huawei.com", null, false, false)
 
-        verify(exactly = 1) { hdc.shell("aa start -U https://www.huawei.com") }
+        verify(exactly = 1) { hdc.shell("aa start -U 'https://www.huawei.com'") }
     }
 
     @Test
-    fun `openLink with appId still only uses URI`() {
+    fun `openLink with appId still only uses URI shell-quoted`() {
         driver.openLink("https://example.com/path", "com.example.app", true, false)
 
-        verify(exactly = 1) { hdc.shell("aa start -U https://example.com/path") }
+        verify(exactly = 1) { hdc.shell("aa start -U 'https://example.com/path'") }
     }
 
     @Test
-    fun `openLink with custom scheme URI`() {
+    fun `openLink with custom scheme URI shell-quoted`() {
         driver.openLink("myapp://dashboard", null, false, false)
 
-        verify(exactly = 1) { hdc.shell("aa start -U myapp://dashboard") }
+        verify(exactly = 1) { hdc.shell("aa start -U 'myapp://dashboard'") }
+    }
+
+    @Test
+    fun `openLink with query-parameter URL is shell-quoted to prevent word-splitting`() {
+        // URL containing ?, &, ; would be re-parsed by the device shell without quoting
+        driver.openLink("https://x.com/?a=1&b=2", null, false, false)
+
+        verify(exactly = 1) { hdc.shell("aa start -U 'https://x.com/?a=1&b=2'") }
     }
 
     // =========================================================================
@@ -282,7 +304,7 @@ class HarmonyDriverLifecycleTest {
     // =========================================================================
 
     @Test
-    fun `setPermissions throws UnsupportedOperationException`() {
+    fun `setPermissions with non-empty map throws UnsupportedOperationException`() {
         assertThrows<UnsupportedOperationException> {
             driver.setPermissions("com.example.app", mapOf("camera" to "allow"))
         }
@@ -291,7 +313,7 @@ class HarmonyDriverLifecycleTest {
     @Test
     fun `setPermissions exception message mentions HarmonyDriver`() {
         val ex = assertThrows<UnsupportedOperationException> {
-            driver.setPermissions("com.example.app", emptyMap())
+            driver.setPermissions("com.example.app", mapOf("camera" to "allow"))
         }
         assertThat(ex.message).contains("HarmonyDriver")
     }
@@ -299,9 +321,15 @@ class HarmonyDriverLifecycleTest {
     @Test
     fun `setPermissions exception message mentions no hdc grant mechanism`() {
         val ex = assertThrows<UnsupportedOperationException> {
-            driver.setPermissions("com.example.app", emptyMap())
+            driver.setPermissions("com.example.app", mapOf("camera" to "allow"))
         }
         assertThat(ex.message).contains("no hdc grant mechanism")
+    }
+
+    @Test
+    fun `setPermissions with empty map is a no-op and does not throw`() {
+        // permissions: {} in a flow file must not throw — it signals "skip grant step"
+        driver.setPermissions("com.example.app", emptyMap())
     }
 
     // =========================================================================
