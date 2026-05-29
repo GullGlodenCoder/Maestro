@@ -8,6 +8,7 @@ import maestro.harmony.HdcClient
 import okio.Buffer
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 /**
  * On-device smoke tests for HarmonyDriver (P3 + P5).
@@ -39,6 +40,26 @@ class HarmonyDriverDeviceTest {
     }
 
     private fun hdcClient() = HdcClient(DEVICE_SERIAL)
+
+    /**
+     * Poll [driver.contentDescriptor()] every 500ms until the given class [className]
+     * appears in the hierarchy OR [timeoutMs] elapses. Returns the final class set.
+     */
+    private fun pollForClass(
+        driver: HarmonyDriver,
+        className: String,
+        timeoutMs: Long = 8_000,
+    ): Set<String> {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        var classes: Set<String> = emptySet()
+        while (System.currentTimeMillis() < deadline) {
+            classes = driver.contentDescriptor().aggregate()
+                .mapNotNull { it.attributes["class"] }.toSet()
+            if (classes.contains(className)) return classes
+            Thread.sleep(500)
+        }
+        return classes
+    }
 
     // =========================================================================
     // Task 3.4 — READ-ONLY smoke tests (P3)
@@ -281,6 +302,214 @@ class HarmonyDriverDeviceTest {
 
         } finally {
             hdcClient().shell("aa force-stop com.huawei.hmos.settings")
+            driver.pressKey(KeyCode.HOME)
+            driver.close()
+        }
+    }
+
+    // =========================================================================
+    // Task 6.5 — P6 app-lifecycle device assertions
+    // =========================================================================
+
+    /**
+     * launchApp("com.huawei.hmos.settings") via HarmonyDriver.launchApp().
+     *
+     * Evidence: after launch the hierarchy must contain a node of class "SearchField"
+     * which is unique to the Settings app (verified in P5 device tests).
+     */
+    @Test
+    fun `launchApp settings brings settings UI to foreground on real device`() {
+        val driver = buildRealDriver()
+        driver.open()
+        try {
+            // Ensure a clean start: force-stop settings, return to home, wait for stability
+            hdcClient().shell("aa force-stop com.huawei.hmos.settings")
+            driver.pressKey(KeyCode.HOME)
+            Thread.sleep(2000)
+
+            // Launch settings via HarmonyDriver.launchApp()
+            driver.launchApp("com.huawei.hmos.settings", emptyMap())
+            // Poll up to 10s for SearchField to appear
+            val classes = pollForClass(driver, "SearchField", timeoutMs = 10_000)
+
+            // KEY ASSERTION: Settings SearchField is visible → settings is foreground
+            assertThat(classes).contains("SearchField")
+
+        } finally {
+            hdcClient().shell("aa force-stop com.huawei.hmos.settings")
+            driver.pressKey(KeyCode.HOME)
+            driver.close()
+        }
+    }
+
+    /**
+     * launchApp with a String launch argument → --ps flag.
+     * We launch the calculator; the extra arg does not prevent launch.
+     * Evidence: hierarchy shows a node visible in the calculator UI (class "Button").
+     */
+    @Test
+    fun `launchApp calculator with launch arguments starts app on real device`() {
+        val driver = buildRealDriver()
+        driver.open()
+        try {
+            driver.pressKey(KeyCode.HOME)
+            Thread.sleep(1500)
+
+            driver.launchApp("com.huawei.hmos.calculator", mapOf("testMode" to "ci"))
+            Thread.sleep(5000)
+
+            val hierarchy = driver.contentDescriptor()
+            val nodes = hierarchy.aggregate()
+            // Calculator UI has Button nodes (digit/operation keys)
+            val hasButton = nodes.any { it.attributes["class"] == "Button" }
+            assertThat(hasButton).isTrue()
+
+        } finally {
+            hdcClient().shell("aa force-stop com.huawei.hmos.calculator")
+            driver.pressKey(KeyCode.HOME)
+            driver.close()
+        }
+    }
+
+    /**
+     * clearAppState(settings) — must not throw and app must remain launchable.
+     *
+     * Evidence: clearAppState completes without exception; relaunching settings
+     * brings the SearchField back.
+     */
+    @Test
+    fun `clearAppState settings does not throw and app remains launchable on real device`() {
+        val driver = buildRealDriver()
+        driver.open()
+        try {
+            driver.pressKey(KeyCode.HOME)
+            Thread.sleep(800)
+
+            // clearAppState must not throw
+            driver.clearAppState("com.huawei.hmos.settings")
+
+            // App must still be launchable after clear
+            driver.launchApp("com.huawei.hmos.settings", emptyMap())
+            val classes = pollForClass(driver, "SearchField", timeoutMs = 10_000)
+            assertThat(classes).contains("SearchField")
+
+        } finally {
+            hdcClient().shell("aa force-stop com.huawei.hmos.settings")
+            driver.pressKey(KeyCode.HOME)
+            driver.close()
+        }
+    }
+
+    /**
+     * openLink("https://www.huawei.com") — browser/handler comes to foreground.
+     *
+     * Evidence: after openLink, the hierarchy must no longer show Settings SearchField,
+     * and must contain nodes (the browser/link handler loaded some UI).
+     */
+    @Test
+    fun `openLink huawei dot com brings browser to foreground on real device`() {
+        val driver = buildRealDriver()
+        driver.open()
+        try {
+            driver.pressKey(KeyCode.HOME)
+            Thread.sleep(800)
+
+            driver.openLink("https://www.huawei.com", null, false, false)
+            Thread.sleep(4000)
+
+            val hierarchy = driver.contentDescriptor()
+            val nodes = hierarchy.aggregate()
+
+            // Must have some UI nodes (browser opened)
+            assertThat(nodes).isNotEmpty()
+
+            // Settings SearchField must NOT be visible (different app in foreground)
+            val classes = nodes.mapNotNull { it.attributes["class"] }.toSet()
+            assertThat(classes).doesNotContain("SearchField")
+
+        } finally {
+            hdcClient().shell("aa force-stop com.huawei.hmos.browser")
+            driver.pressKey(KeyCode.HOME)
+            driver.close()
+        }
+    }
+
+    /**
+     * stopApp(settings) — must not throw and settings is gone from foreground.
+     *
+     * Evidence: launch settings, call stopApp(), wait, then verify SearchField is gone.
+     */
+    @Test
+    fun `stopApp settings removes app from foreground on real device`() {
+        val driver = buildRealDriver()
+        driver.open()
+        try {
+            driver.pressKey(KeyCode.HOME)
+            Thread.sleep(800)
+
+            // Launch settings first
+            driver.launchApp("com.huawei.hmos.settings", emptyMap())
+            val beforeClasses = pollForClass(driver, "SearchField", timeoutMs = 10_000)
+            assertThat(beforeClasses).contains("SearchField")
+
+            // stopApp must not throw
+            driver.stopApp("com.huawei.hmos.settings")
+            Thread.sleep(1500)
+
+            // Settings SearchField should be gone
+            val afterStop = driver.contentDescriptor()
+            val afterClasses = afterStop.aggregate().mapNotNull { it.attributes["class"] }.toSet()
+            assertThat(afterClasses).doesNotContain("SearchField")
+
+        } finally {
+            hdcClient().shell("aa force-stop com.huawei.hmos.settings")
+            driver.pressKey(KeyCode.HOME)
+            driver.close()
+        }
+    }
+
+    /**
+     * setPermissions — GAP confirmed on-device.
+     *
+     * Evidence: throws UnsupportedOperationException with message containing
+     * "HarmonyDriver" and "no hdc grant mechanism".
+     */
+    @Test
+    fun `setPermissions throws UnsupportedOperationException on real device (GAP)`() {
+        val driver = buildRealDriver()
+        driver.open()
+        try {
+            val ex = assertThrows<UnsupportedOperationException> {
+                driver.setPermissions(
+                    "com.huawei.hmos.settings",
+                    mapOf("ohos.permission.CAMERA" to "allow"),
+                )
+            }
+            assertThat(ex.message).contains("HarmonyDriver")
+            assertThat(ex.message).contains("no hdc grant mechanism")
+
+        } finally {
+            driver.pressKey(KeyCode.HOME)
+            driver.close()
+        }
+    }
+
+    /**
+     * addMedia — GAP confirmed on-device.
+     *
+     * Evidence: throws UnsupportedOperationException with message containing "GAP".
+     */
+    @Test
+    fun `addMedia throws UnsupportedOperationException on real device (GAP)`() {
+        val driver = buildRealDriver()
+        driver.open()
+        try {
+            val ex = assertThrows<UnsupportedOperationException> {
+                driver.addMedia(listOf(java.io.File("/tmp/test.jpg")))
+            }
+            assertThat(ex.message).contains("GAP")
+
+        } finally {
             driver.pressKey(KeyCode.HOME)
             driver.close()
         }
