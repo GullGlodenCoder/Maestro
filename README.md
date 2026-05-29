@@ -10,8 +10,8 @@
 
 
 <p align="center">
-  <strong>Maestro</strong> is an open-source framework that makes UI and end-to-end testing for Android, iOS, and web apps simple and fast.<br/>
-  Write your first test in under five minutes using YAML flows and run them on any emulator, simulator, or browser.
+  <strong>Maestro</strong> is an open-source framework that makes UI and end-to-end testing for Android, iOS, HarmonyOS, and web apps simple and fast.<br/>
+  Write your first test in under five minutes using YAML flows and run them on any emulator, simulator, real device, or browser.
 </p>
 
 <img src="https://user-images.githubusercontent.com/847683/187275009-ddbdf963-ce1d-4e07-ac08-b10f145e8894.gif" />
@@ -36,7 +36,7 @@ Maestro is built on learnings from its predecessors (Appium, Espresso, UIAutomat
 
 By combining a human-readable YAML syntax with an interpreted execution engine, it lets you write, run, and scale cross-platform end-to-end tests for mobile and web with ease.
 
-- **Cross-platform coverage** – test Android, iOS, and web apps (React Native, Flutter, hybrid) on emulators, simulators, or real devices.  
+- **Cross-platform coverage** – test Android, iOS, HarmonyOS, and web apps (React Native, Flutter, ArkUI, hybrid) on emulators, simulators, or real devices.  
 - **Human-readable YAML flows** – express interactions as commands like `launchApp`, `tapOn`, and `assertVisible`.  
 - **Resilience & smart waiting** – built-in flakiness tolerance and automatic waiting handle dynamic UIs without manual `sleep()` calls.  
 - **Fast iteration & simple install** – flows are interpreted (no compilation) and installation is a single script.
