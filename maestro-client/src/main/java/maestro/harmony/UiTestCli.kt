@@ -79,6 +79,33 @@ class UiTestCli(private val hdc: HdcClient) {
     }
 
     /**
+     * Dump the per-window UI layout and return the raw JSON text.
+     *
+     * Uses `uitest dumpLayout -i -p <path>` which produces a JSON **array** of
+     * window objects, one entry per window (including the IME window when the
+     * soft keyboard is open). The default (merged) dump does NOT include the IME
+     * window — this variant is required for [HarmonyDriver.isKeyboardVisible].
+     *
+     * Example output when the keyboard is open:
+     * ```json
+     * [
+     *   {"bundleName":"com.example.app","children":[…]},
+     *   {"bundleName":"com.huawei.hmos.inputmethod","children":[…]}
+     * ]
+     * ```
+     */
+    fun dumpLayoutPerWindow(): String {
+        hdc.shell("uitest dumpLayout -i -p $DUMP_REMOTE_PATH")
+        val local = Files.createTempFile("maestro_dump_pw", ".json").toFile()
+        try {
+            hdc.fileRecv(DUMP_REMOTE_PATH, local)
+            return local.readText()
+        } finally {
+            local.delete()
+        }
+    }
+
+    /**
      * Capture a screenshot and return the PNG bytes.
      * Uses `screenCap -p <path>` then `file recv`.
      */

@@ -357,7 +357,22 @@ class HarmonyDriver(
 
     override fun startScreenRecording(out: Sink): ScreenRecording = notYet("startScreenRecording")
 
-    override fun isKeyboardVisible(): Boolean = notYet("isKeyboardVisible")
+    /**
+     * Detect whether the soft keyboard is on screen by inspecting per-window layout.
+     *
+     * [UiTestCli.dumpLayoutPerWindow] (`uitest dumpLayout -i`) returns a JSON array of
+     * window objects. When the HarmonyOS input method is visible, one of those windows
+     * has `bundleName == "com.huawei.hmos.inputmethod"`. A substring match on the raw
+     * JSON is sufficient and mirrors AndroidDriver's approach (which substring-matches
+     * the Gboard IME id in the serialised hierarchy).
+     *
+     * The default merged dump ([UiTestCli.dumpLayout]) does NOT include the IME window —
+     * per-window (`-i`) is mandatory here.
+     */
+    override fun isKeyboardVisible(): Boolean {
+        val json = uiTest.dumpLayoutPerWindow()
+        return "com.huawei.hmos.inputmethod" in json
+    }
 
     // -------------------------------------------------------------------------
     // Private helpers

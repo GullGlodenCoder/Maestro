@@ -51,18 +51,21 @@ class HarmonyDriverTest {
 
     /**
      * Build a HarmonyDriver whose [UiTestCli] is fully mocked so no real hdc is invoked.
-     * [dumpLayoutJson] is returned by [UiTestCli.dumpLayout]; [screenCapBytes] by [UiTestCli.screenCap].
+     * [dumpLayoutJson] is returned by [UiTestCli.dumpLayout]; [screenCapBytes] by [UiTestCli.screenCap];
+     * [dumpLayoutPerWindowJson] is returned by [UiTestCli.dumpLayoutPerWindow].
      */
     private fun buildDriverWithMockUiTest(
         serial: String = SERIAL,
         connectedSerials: List<String> = listOf(serial),
         dumpLayoutJson: String = fixtureJson,
         screenCapBytes: ByteArray = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47),
+        dumpLayoutPerWindowJson: String = "[]",
     ): HarmonyDriver {
         val hdc = fakeHdc(serial)
         val uiTest = mockk<UiTestCli>(relaxed = true)
         every { uiTest.dumpLayout() } returns dumpLayoutJson
         every { uiTest.screenCap() } returns screenCapBytes
+        every { uiTest.dumpLayoutPerWindow() } returns dumpLayoutPerWindowJson
         return HarmonyDriver(
             hdc = hdc,
             uiTest = uiTest,
@@ -202,6 +205,56 @@ class HarmonyDriverTest {
     fun `setLocation throws UnsupportedOperationException`() {
         val driver = buildDriver()
         assertThrows<UnsupportedOperationException> { driver.setLocation(0.0, 0.0) }
+    }
+
+    // -------------------------------------------------------------------------
+    // Task 7.1 — isKeyboardVisible()
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `isKeyboardVisible returns true when per-window JSON contains IME bundleName`() {
+        val imeJson = """
+            [
+              {"bundleName":"com.example.app","children":[]},
+              {"bundleName":"com.huawei.hmos.inputmethod","children":[]}
+            ]
+        """.trimIndent()
+        val driver = buildDriverWithMockUiTest(dumpLayoutPerWindowJson = imeJson)
+        assertThat(driver.isKeyboardVisible()).isTrue()
+    }
+
+    @Test
+    fun `isKeyboardVisible returns false when per-window JSON does not contain IME bundleName`() {
+        val noImeJson = """
+            [
+              {"bundleName":"com.example.app","children":[]}
+            ]
+        """.trimIndent()
+        val driver = buildDriverWithMockUiTest(dumpLayoutPerWindowJson = noImeJson)
+        assertThat(driver.isKeyboardVisible()).isFalse()
+    }
+
+    @Test
+    fun `isKeyboardVisible returns false for empty window array`() {
+        val driver = buildDriverWithMockUiTest(dumpLayoutPerWindowJson = "[]")
+        assertThat(driver.isKeyboardVisible()).isFalse()
+    }
+
+    @Test
+    fun `isKeyboardVisible calls dumpLayoutPerWindow not dumpLayout`() {
+        val hdc = fakeHdc(SERIAL)
+        val uiTest = mockk<UiTestCli>(relaxed = true)
+        every { uiTest.dumpLayoutPerWindow() } returns "[]"
+        val driver = HarmonyDriver(
+            hdc = hdc,
+            uiTest = uiTest,
+            listTargetsFn = { listOf(SERIAL to Device.DeviceType.REAL) },
+        )
+
+        driver.isKeyboardVisible()
+
+        verify(exactly = 1) { uiTest.dumpLayoutPerWindow() }
+        verify(exactly = 0) { uiTest.dumpLayout() }
     }
 
     // -------------------------------------------------------------------------

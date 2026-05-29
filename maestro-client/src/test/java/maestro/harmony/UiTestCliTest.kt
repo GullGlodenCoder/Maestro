@@ -53,6 +53,49 @@ class UiTestCliTest {
     }
 
     // -------------------------------------------------------------------------
+    // dumpLayoutPerWindow
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `dumpLayoutPerWindow calls shell with uitest dumpLayout -i command`() {
+        every { hdc.fileRecv(any(), any()) } answers {
+            val localFile = arg<File>(1)
+            localFile.writeText("[]")
+        }
+
+        cli.dumpLayoutPerWindow()
+
+        verify { hdc.shell("uitest dumpLayout -i -p /data/local/tmp/maestro_dump.json") }
+    }
+
+    @Test
+    fun `dumpLayoutPerWindow calls fileRecv with dump remote path`() {
+        every { hdc.fileRecv(any(), any()) } answers {
+            val localFile = arg<File>(1)
+            localFile.writeText("[]")
+        }
+
+        cli.dumpLayoutPerWindow()
+
+        val remoteSlot = slot<String>()
+        verify { hdc.fileRecv(capture(remoteSlot), any()) }
+        assertThat(remoteSlot.captured).isEqualTo("/data/local/tmp/maestro_dump.json")
+    }
+
+    @Test
+    fun `dumpLayoutPerWindow returns content written by fileRecv`() {
+        val expected = """[{"bundleName":"com.example.app"}]"""
+        every { hdc.fileRecv(any(), any()) } answers {
+            val localFile = arg<File>(1)
+            localFile.writeText(expected)
+        }
+
+        val result = cli.dumpLayoutPerWindow()
+
+        assertThat(result).isEqualTo(expected)
+    }
+
+    // -------------------------------------------------------------------------
     // screenCap
     // -------------------------------------------------------------------------
 
