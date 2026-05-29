@@ -138,6 +138,17 @@ class UiTestCliTest {
         verify { hdc.shell("uitest uiInput inputText 5 10 hello") }
     }
 
+    /**
+     * Baseline test documenting CURRENT (pre-P5) behaviour for multi-word input:
+     * spaces in [text] are passed through raw, so the shell command contains an unquoted
+     * space. P5 will add escaping and update this test.
+     */
+    @Test
+    fun `uiInputText baseline - multi-word text is interpolated raw (P5 will fix escaping)`() {
+        cli.uiInputText(5, 10, "hello world")
+        verify { hdc.shell("uitest uiInput inputText 5 10 hello world") }
+    }
+
     // -------------------------------------------------------------------------
     // uiInputTextFocused
     // -------------------------------------------------------------------------
@@ -146,6 +157,17 @@ class UiTestCliTest {
     fun `uiInputTextFocused calls shell with text command`() {
         cli.uiInputTextFocused("world")
         verify { hdc.shell("uitest uiInput text world") }
+    }
+
+    /**
+     * Baseline test documenting CURRENT (pre-P5) behaviour for multi-word input:
+     * spaces in [text] are passed through raw, so the shell command contains an unquoted
+     * space. P5 will add escaping and update this test.
+     */
+    @Test
+    fun `uiInputTextFocused baseline - multi-word text is interpolated raw (P5 will fix escaping)`() {
+        cli.uiInputTextFocused("hello world")
+        verify { hdc.shell("uitest uiInput text hello world") }
     }
 
     // -------------------------------------------------------------------------

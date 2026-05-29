@@ -161,6 +161,24 @@ class HdcClientTest {
     }
 
     @Test
+    fun `listTargets parses TCP localhost device as EMULATOR`() {
+        val runner = fakeRunner(stdout = "localhost:5555\tTCP\tConnected\t\n")
+        val result = HdcClient.listTargets(runner = runner)
+        assertThat(result).hasSize(1)
+        assertThat(result[0].first).isEqualTo("localhost:5555")
+        assertThat(result[0].second).isEqualTo(Device.DeviceType.EMULATOR)
+    }
+
+    @Test
+    fun `listTargets parses TCP IPv6 loopback device as EMULATOR`() {
+        val runner = fakeRunner(stdout = "[::1]:5555\tTCP\tConnected\t\n")
+        val result = HdcClient.listTargets(runner = runner)
+        assertThat(result).hasSize(1)
+        assertThat(result[0].first).isEqualTo("[::1]:5555")
+        assertThat(result[0].second).isEqualTo(Device.DeviceType.EMULATOR)
+    }
+
+    @Test
     fun `listTargets parses TCP non-loopback device as REAL`() {
         val runner = fakeRunner(stdout = "192.168.1.100:5555\tTCP\tConnected\t\n")
         val result = HdcClient.listTargets(runner = runner)
@@ -197,6 +215,7 @@ class HdcClientTest {
     @Test
     fun `listTargets throws IOException on nonzero exit`() {
         val runner = fakeRunner(exitCode = 1, stderr = "hdc not found")
-        assertThrows<IOException> { HdcClient.listTargets(runner = runner) }
+        val ex = assertThrows<IOException> { HdcClient.listTargets(runner = runner) }
+        assertThat(ex.message).contains("hdc not found")
     }
 }

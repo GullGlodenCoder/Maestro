@@ -1,7 +1,9 @@
 package maestro.drivers
 
 import com.google.common.truth.Truth.assertThat
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import maestro.device.Device
 import maestro.harmony.HdcClient
 import maestro.harmony.ProcessResult
@@ -89,6 +91,22 @@ class HarmonyDriverTest {
     fun `open throws when a different serial is connected`() {
         val driver = buildDriver(serial = SERIAL, connectedSerials = listOf("OTHER_DEVICE"))
         assertThrows<IllegalStateException> { driver.open() }
+    }
+
+    @Test
+    fun `open does not issue any shell calls (no uitest start-daemon in P2)`() {
+        // P0 fact: bare `uitest start-daemon` does NOT open port 8012, so open() must NOT
+        // call it. This test locks that guarantee: zero hdc.shell() invocations after open().
+        val hdc = mockk<HdcClient>(relaxed = true)
+        every { hdc.serial } returns SERIAL
+        val driver = HarmonyDriver(
+            hdc = hdc,
+            listTargetsFn = { listOf(SERIAL to Device.DeviceType.REAL) },
+        )
+
+        driver.open()
+
+        verify(exactly = 0) { hdc.shell(any()) }
     }
 
     // -------------------------------------------------------------------------
