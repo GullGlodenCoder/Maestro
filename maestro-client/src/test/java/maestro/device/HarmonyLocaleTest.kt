@@ -2,7 +2,9 @@ package maestro.device
 
 import com.google.common.truth.Truth.assertThat
 import maestro.device.locale.HarmonyLocale
+import maestro.device.locale.LocaleValidationException
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class HarmonyLocaleTest {
     @Test fun `fromString resolves en_US`() {
@@ -27,5 +29,9 @@ class HarmonyLocaleTest {
 
     @Test fun `find returns null for unsupported combination`() {
         assertThat(HarmonyLocale.find("xx", "YY")).isNull()
+    }
+
+    @Test fun `fromString throws for unknown locale`() {
+        assertThrows<LocaleValidationException> { HarmonyLocale.fromString("xx_YY") }
     }
 }

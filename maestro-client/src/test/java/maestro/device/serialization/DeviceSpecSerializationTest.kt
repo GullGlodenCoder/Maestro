@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import maestro.device.CPU_ARCHITECTURE
 import maestro.device.DeviceSpec
 import maestro.device.locale.AndroidLocale
+import maestro.device.locale.HarmonyLocale
 import org.junit.jupiter.api.Test
 
 class DeviceSpecSerializationTest {
@@ -35,6 +36,22 @@ class DeviceSpecSerializationTest {
     @Test
     fun `round-trip Web DeviceSpec with only required fields`() {
         val spec = DeviceSpec.Web(model = "chromium", os = "default")
+        val json = mapper.writeValueAsString(spec)
+        val deserialized = mapper.readValue(json, DeviceSpec::class.java)
+        assertThat(deserialized).isEqualTo(spec)
+    }
+
+    @Test
+    fun `round-trip Harmony DeviceSpec with only required fields`() {
+        val spec = DeviceSpec.Harmony(model = "harmony_phone", os = "harmony-5")
+        val json = mapper.writeValueAsString(spec)
+        val deserialized = mapper.readValue(json, DeviceSpec::class.java)
+        assertThat(deserialized).isEqualTo(spec)
+    }
+
+    @Test
+    fun `round-trip Harmony DeviceSpec with explicit non-default locale`() {
+        val spec = DeviceSpec.Harmony(model = "harmony_phone", os = "harmony-5", locale = HarmonyLocale.ZH_CN)
         val json = mapper.writeValueAsString(spec)
         val deserialized = mapper.readValue(json, DeviceSpec::class.java)
         assertThat(deserialized).isEqualTo(spec)
@@ -116,6 +133,14 @@ class DeviceSpecSerializationTest {
         assertThat(json.fieldNames().asSequence().toSet()).containsExactly(
             "platform", "model", "os"
         )
+    }
+
+    @Test
+    fun `Harmony with only required fields serializes sparsely`() {
+        val spec = DeviceSpec.Harmony(model = "harmony_phone", os = "harmony-5")
+        val json = mapper.readTree(mapper.writeValueAsString(spec))
+        assertThat(json.get("platform").asText()).isEqualTo("HARMONY")
+        assertThat(json.fieldNames().asSequence().toSet()).containsExactly("platform", "model", "os")
     }
 
     // --- Computed fields must never appear in output ---
