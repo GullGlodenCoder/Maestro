@@ -1,6 +1,7 @@
 package maestro.utils
 
 import maestro.device.Platform
+import maestro.device.locale.HarmonyLocale
 import kotlin.DeprecationLevel
 
 open class LocaleValidationException(message: String): Exception(message)
@@ -241,12 +242,11 @@ object LocaleUtils {
                 }
             }
             Platform.HARMONY -> {
-                if (!ANDROID_SUPPORTED_LANGUAGES.map { it.first }.contains(language)) {
-                    throw LocaleValidationAndroidLanguageException(language)
-                }
-
-                if (!ANDROID_SUPPORTED_COUNTRIES.map { it.first }.contains(country)) {
-                    throw LocaleValidationAndroidCountryException(country)
+                if (!HarmonyLocale.isValid("${language}_${country}")) {
+                    throw LocaleValidationException(
+                        "Failed to validate HarmonyOS device locale: ${language}_${country}. " +
+                        "Supported locales: ${HarmonyLocale.allCodes.joinToString(", ")}"
+                    )
                 }
             }
             else -> throw LocaleValidationNotSupportedPlatformException()
