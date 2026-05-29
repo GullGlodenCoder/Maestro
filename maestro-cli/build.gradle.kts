@@ -9,6 +9,7 @@ import java.net.http.HttpResponse
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.Properties
+import com.github.jengelman.gradle.plugins.shadow.transformers.Log4j2PluginsCacheFileTransformer
 
 @Suppress("DSL_SCOPE_VIOLATION")
 plugins {
@@ -380,6 +381,12 @@ tasks.named<Tar>("distTar") {
 
 tasks.shadowJar {
     setProperty("zip64", true)
+    // Shadow keeps only ONE Log4j2Plugins.dat / META-INF/services file when merging
+    // dependencies, which breaks Log4j2 plugin discovery (and other ServiceLoader
+    // lookups) in the fat jar — used by the @soulrn/soul-maestro npm distribution.
+    // Merge them so the bundled jar's logging initializes correctly.
+    mergeServiceFiles()
+    transform(Log4j2PluginsCacheFileTransformer::class.java)
 }
 
 mavenPublishing {
