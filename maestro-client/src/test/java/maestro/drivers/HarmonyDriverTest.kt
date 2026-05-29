@@ -189,9 +189,13 @@ class HarmonyDriverTest {
     }
 
     @Test
-    fun `launchApp throws UnsupportedOperationException`() {
+    fun `launchApp is implemented in P6 (does not throw UnsupportedOperationException)`() {
+        // launchApp is now implemented (P6). The fakeHdc returns "" for any shell call,
+        // which causes HarmonyAppManager to throw IllegalArgumentException (bad JSON) — not
+        // UnsupportedOperationException. Verify that the P7-style stub is NOT being used.
         val driver = buildDriver()
-        assertThrows<UnsupportedOperationException> { driver.launchApp("com.example", emptyMap()) }
+        val ex = assertThrows<IllegalArgumentException> { driver.launchApp("com.example", emptyMap()) }
+        assertThat(ex).isNotInstanceOf(UnsupportedOperationException::class.java)
     }
 
     @Test

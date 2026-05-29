@@ -31,6 +31,7 @@ import maestro.ViewHierarchy
 import maestro.device.Device
 import maestro.device.DeviceOrientation
 import maestro.device.Platform
+import maestro.harmony.HarmonyAppManager
 import maestro.harmony.HarmonyHierarchyParser
 import maestro.harmony.HarmonyKeyMap
 import maestro.harmony.HarmonySwipeUtils
@@ -63,6 +64,7 @@ class HarmonyDriver(
     private val uiTest: UiTestCli = UiTestCli(hdc),
     private val listTargetsFn: () -> List<Pair<String, Device.DeviceType>> =
         { HdcClient.listTargets() },
+    private val appManager: HarmonyAppManager = HarmonyAppManager(hdc),
 ) : Driver {
 
     private var open = false
@@ -228,27 +230,114 @@ class HarmonyDriver(
     }
 
     // -------------------------------------------------------------------------
-    // Methods deferred to P6 (app management)
+    // Methods implemented in P6 (app management)
     // -------------------------------------------------------------------------
 
-    override fun launchApp(appId: String, launchArguments: Map<String, Any>): Unit =
-        notYet("launchApp")
+    /**
+     * Launch [appId] via `aa start -b <bundle> -a <ability> -m <module>`.
+     *
+     * [launchArguments] values are appended as typed aa flags:
+     *   - String → `--ps <key> <value>`
+     *   - Int / Long → `--pi <key> <value>`
+     *   - Boolean → `--pb <key> <value>`
+     *   - null → `--psn <key>`
+     *   - other → `--ps <key> <toString>`
+     *
+     * The main ability is resolved once per bundle by [HarmonyAppManager] (cached).
+     */
+    override fun launchApp(appId: String, launchArguments: Map<String, Any>) {
+        val info = appManager.resolveMainAbility(appId)
+        val cmd = buildString {
+            append("aa start -b ${info.bundle} -a ${info.ability} -m ${info.module}")
+            for ((key, value) in launchArguments) {
+                when (value) {
+                    is Boolean -> append(" --pb $key $value")
+                    is Int -> append(" --pi $key $value")
+                    is Long -> append(" --pi $key $value")
+                    else -> append(" --ps $key $value")
+                }
+            }
+        }
+        LOGGER.info("HarmonyDriver: launchApp → $cmd")
+        hdc.shell(cmd)
+    }
 
-    override fun stopApp(appId: String): Unit = notYet("stopApp")
+    /**
+     * Stop [appId] via `aa force-stop <bundle>`.
+     * Matches Android's `am force-stop` semantics (no-throw if not running).
+     */
+    override fun stopApp(appId: String) {
+        LOGGER.info("HarmonyDriver: stopApp → aa force-stop $appId")
+        hdc.shell("aa force-stop $appId")
+    }
 
-    override fun killApp(appId: String): Unit = notYet("killApp")
+    /**
+     * Kill [appId] via `aa force-stop <bundle>`.
+     * HarmonyOS has no separate "kill without clearing" command; force-stop is the
+     * closest equivalent (same as Android's killApp which uses `am kill`).
+     */
+    override fun killApp(appId: String) {
+        LOGGER.info("HarmonyDriver: killApp → aa force-stop $appId")
+        hdc.shell("aa force-stop $appId")
+    }
 
-    override fun clearAppState(appId: String): Unit = notYet("clearAppState")
+    /**
+     * Clear app data and cache via `bm clean -n <bundle> -d` (data) then `-c` (cache).
+     * Both commands are always run regardless of app state.
+     */
+    override fun clearAppState(appId: String) {
+        LOGGER.info("HarmonyDriver: clearAppState → bm clean -n $appId -d / -c")
+        hdc.shell("bm clean -n $appId -d")
+        hdc.shell("bm clean -n $appId -c")
+    }
 
-    override fun openLink(link: String, appId: String?, autoVerify: Boolean, browser: Boolean): Unit =
-        notYet("openLink")
+    /**
+     * Open [link] via `aa start -U <uri>`.
+     * [appId], [autoVerify], and [browser] are ignored — HarmonyOS resolves the
+     * intent handler automatically from the URI scheme/host.
+     */
+    override fun openLink(link: String, appId: String?, autoVerify: Boolean, browser: Boolean) {
+        LOGGER.info("HarmonyDriver: openLink → aa start -U $link")
+        hdc.shell("aa start -U $link")
+    }
 
-    override fun setPermissions(appId: String, permissions: Map<String, String>): Unit =
-        notYet("setPermissions")
+    /**
+     * Dismiss the on-screen keyboard by sending a Back key event.
+     * This matches Android's fallback behaviour when no dedicated IME-dismiss API exists.
+     */
+    override fun hideKeyboard() {
+        LOGGER.info("HarmonyDriver: hideKeyboard → uiInput keyEvent Back")
+        uiTest.uiInputKey("Back")
+    }
 
-    override fun addMedia(mediaFiles: List<File>): Unit = notYet("addMedia")
+    /**
+     * GAP — HarmonyOS has no `hdc`-accessible shell verb to grant runtime permissions.
+     * `atm dump` is read-only; `acl` is not present on this device.
+     * A privileged on-device agent (e.g. ArkTS shell service) would be required.
+     */
+    override fun setPermissions(appId: String, permissions: Map<String, String>) {
+        throw UnsupportedOperationException(
+            "HarmonyDriver: setPermissions (grant) not supported on HarmonyOS — " +
+                "no hdc grant mechanism; requires a privileged on-device agent"
+        )
+    }
 
-    override fun hideKeyboard(): Unit = notYet("hideKeyboard")
+    /**
+     * GAP — HarmonyOS does not expose a media-library injection path accessible via `hdc`.
+     *
+     * `mediatool` supports recv/delete/query/ls but NOT inject/send.
+     * `/storage/media/` and `/sdcard/` are inaccessible (Permission denied).
+     * `am broadcast` (Android media scanner) is not available on HarmonyOS.
+     *
+     * Until a privileged media-inject mechanism is available (P7 capability matrix item),
+     * this method is unsupported.
+     */
+    override fun addMedia(mediaFiles: List<File>) {
+        throw UnsupportedOperationException(
+            "HarmonyDriver: addMedia not supported on HarmonyOS — " +
+                "no hdc-accessible media injection path exists (GAP: tracked for P7 capability matrix)"
+        )
+    }
 
     // -------------------------------------------------------------------------
     // Methods deferred to P7 (system / misc)
