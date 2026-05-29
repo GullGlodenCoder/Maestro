@@ -1,6 +1,7 @@
 package maestro.device.locale
 
 import maestro.device.Platform
+import maestro.device.locale.HarmonyLocale
 import java.util.Locale
 
 /**
@@ -36,6 +37,7 @@ sealed interface DeviceLocale {
         Platform.ANDROID -> AndroidLocale.fromString(localeString)
         Platform.IOS -> IosLocale.fromString(localeString)
         Platform.WEB -> WebLocale.fromString(localeString)
+        Platform.HARMONY -> HarmonyLocale.fromString(localeString)
       }
     }
 
@@ -59,6 +61,7 @@ sealed interface DeviceLocale {
         Platform.ANDROID -> AndroidLocale.all
         Platform.IOS -> IosLocale.entries
         Platform.WEB -> WebLocale.entries
+        Platform.HARMONY -> HarmonyLocale.all
       }
     }
 
@@ -70,6 +73,7 @@ sealed interface DeviceLocale {
         Platform.ANDROID -> AndroidLocale.allCodes
         Platform.IOS -> IosLocale.allCodes
         Platform.WEB -> WebLocale.allCodes
+        Platform.HARMONY -> HarmonyLocale.allCodes
       }
     }
 
@@ -82,6 +86,7 @@ sealed interface DeviceLocale {
         Platform.ANDROID -> AndroidLocale.find(languageCode, countryCode)
         Platform.IOS -> IosLocale.find(languageCode, countryCode)
         Platform.WEB -> WebLocale.find(languageCode, countryCode)
+        Platform.HARMONY -> HarmonyLocale.find(languageCode, countryCode)
       }
     }
 
@@ -91,6 +96,7 @@ sealed interface DeviceLocale {
         Platform.ANDROID -> AndroidLocale.fromString("en_US")
         Platform.IOS -> IosLocale.fromString("en_US")
         Platform.WEB -> WebLocale.fromString("en_US")
+        Platform.HARMONY -> HarmonyLocale.fromString("en_US")
       }
     }
 

@@ -240,6 +240,15 @@ object LocaleUtils {
                     throw LocaleValidationAndroidCountryException(country)
                 }
             }
+            Platform.HARMONY -> {
+                if (!ANDROID_SUPPORTED_LANGUAGES.map { it.first }.contains(language)) {
+                    throw LocaleValidationAndroidLanguageException(language)
+                }
+
+                if (!ANDROID_SUPPORTED_COUNTRIES.map { it.first }.contains(country)) {
+                    throw LocaleValidationAndroidCountryException(country)
+                }
+            }
             else -> throw LocaleValidationNotSupportedPlatformException()
         }
     }

@@ -131,6 +131,10 @@ object DeviceService {
                     deviceSpec = device.deviceSpec,
                 )
             }
+
+            Platform.HARMONY -> {
+                throw UnsupportedOperationException("HarmonyOS device launch is not yet implemented")
+            }
         }
     }
 
