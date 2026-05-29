@@ -44,8 +44,8 @@ fun interface DaemonConnectionFactory {
     fun connect(host: String, port: Int): DaemonConnection
 }
 
-/** Production TCP socket implementation. */
-private class TcpDaemonConnection(private val socket: Socket) : DaemonConnection {
+/** Production TCP socket implementation. Internal so [UiTestDaemonClient] can use it directly. */
+internal class TcpDaemonConnection(private val socket: Socket) : DaemonConnection {
     private val writer = PrintWriter(socket.getOutputStream(), true)
     private val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
 
@@ -90,12 +90,29 @@ private class TcpDaemonConnection(private val socket: Socket) : DaemonConnection
 class UiTestDaemonClient(
     private val hdc: HdcClient,
     val port: Int = 8012,
+    /**
+     * Factory for creating the **live session** connection (after startup is confirmed).
+     * The default opens a TCP socket with [SESSION_READ_TIMEOUT_MS] read timeout.
+     * Unit tests inject a factory that returns a fake connection.
+     */
     private val connFactory: DaemonConnectionFactory = DaemonConnectionFactory { host, p ->
-        val socket = Socket(host, p).also { it.soTimeout = 10_000 }
+        val socket = Socket(host, p).also { it.soTimeout = SESSION_READ_TIMEOUT_MS.toInt() }
         TcpDaemonConnection(socket)
     },
     /** Maximum time in ms to wait for the daemon to start accepting connections. */
-    private val startupTimeoutMs: Long = 5_000L,
+    private val startupTimeoutMs: Long = 10_000L,
+    /**
+     * Factory for **startup probe** connections (used inside [ensureStarted]).
+     * Defaults to a TCP socket with a short [PROBE_READ_TIMEOUT_MS] timeout so
+     * the probe fails fast and retries. Unit tests reuse [connFactory] here so
+     * fake connections are used end-to-end.
+     *
+     * Set to `null` to use [connFactory] for probing (as unit tests do).
+     */
+    private val probeConnFactory: DaemonConnectionFactory? = DaemonConnectionFactory { host, p ->
+        val socket = Socket(host, p).also { it.soTimeout = PROBE_READ_TIMEOUT_MS.toInt() }
+        TcpDaemonConnection(socket)
+    },
 ) {
     private val mapper = jacksonObjectMapper()
     private var connection: DaemonConnection? = null
@@ -107,44 +124,69 @@ class UiTestDaemonClient(
 
     /**
      * Start the uitest daemon on the device (if not already running) and set up
-     * the port forward, then poll until the daemon accepts connections.
+     * the port forward, then poll until the daemon is fully ready to serve requests.
+     *
+     * "Ready" means a TCP connection can be opened AND a `Driver.create` request
+     * receives a valid handle response (not a connection-reset). The agent.so inside
+     * the daemon may take ~2 s to finish dlopen after the port first becomes reachable,
+     * so polling at TCP-connect level alone is not sufficient.
      *
      * The call is idempotent: if the daemon is already up and the port forward
      * already exists, the shell/forward calls are harmless no-ops.
      *
-     * @throws IllegalStateException if the daemon does not respond within ~5 s.
+     * @throws IllegalStateException if the daemon does not respond within [startupTimeoutMs].
      */
     fun ensureStarted() {
         LOGGER.info("UiTestDaemonClient: starting daemon on device '${hdc.serial}' port $port")
 
-        // 1. Start the daemon in the background (best-effort; no-op if already running).
-        //    We run it via `hdc shell` with nohup-style backgrounding so the hdc process
-        //    does not block waiting for the daemon to exit.
+        // 1. Start the daemon in the background.
+        //    `uitest start-daemon singleness` opens TCP port 8012 via agent.so.
+        //    If another instance is already running on port 8012, the new one may not
+        //    bind successfully. We handle this by:
+        //    (a) First attempt to connect and probe immediately (in-process daemon case).
+        //    (b) If that fails, start a fresh daemon (cold-start case).
+        //    The kill+restart cycle is deferred to the probe-retry loop below.
         try {
             hdc.shell("uitest start-daemon singleness > /dev/null 2>&1 &")
         } catch (_: IOException) {
-            // The shell command itself may fail immediately if the daemon is already
-            // running; ignore and proceed to fport + poll.
+            // The shell command itself may fail on some device configurations; ignore.
         }
 
-        // 2. Forward the port (idempotent on HarmonyOS — repeated fport is a no-op).
+        // 2. Forward the port.
+        //    Remove any stale forward first (best-effort), then re-create. This avoids
+        //    stale fport entries left over from a previous daemon that was killed.
+        runCatching { hdc.killForward(port, port) }   // ignore error if no rule exists
         try {
             hdc.forward(port, port)
         } catch (e: IOException) {
-            LOGGER.warn("UiTestDaemonClient: fport ${port} failed (may already exist): ${e.message}")
+            LOGGER.warn("UiTestDaemonClient: fport $port setup failed: ${e.message}")
         }
 
-        // 3. Poll-connect up to startupTimeoutMs.
+        // 3. Poll until the daemon is fully ready (accepts TCP + responds to Driver.create).
+        //    The daemon may accept TCP connections ~200 ms before agent.so finishes loading,
+        //    so we use a create-probe as the readiness signal.
+        //    Each probe uses connFactory with a short socket read timeout so we can retry
+        //    multiple times within startupTimeoutMs if the daemon is still loading.
         val deadlineMs = System.currentTimeMillis() + startupTimeoutMs
         var lastError: Exception? = null
         while (System.currentTimeMillis() < deadlineMs) {
+            var probeConn: DaemonConnection? = null
             try {
-                val conn = connFactory.connect("127.0.0.1", port)
-                connection = conn
-                LOGGER.info("UiTestDaemonClient: connected to daemon on port $port")
+                // Use probeConnFactory (short timeout) for probes; fall back to connFactory
+                // when probeConnFactory is null (unit tests inject null to reuse the fake).
+                probeConn = (probeConnFactory ?: connFactory).connect("127.0.0.1", port)
+                // Probe: send Driver.create and read the handle. If the agent is not yet
+                // loaded the daemon will send a connection-reset or time out; we catch and retry.
+                val probeHandle = probeCreate(probeConn)
+                // Success: store the connection and the pre-validated handle.
+                connection = probeConn
+                driverHandle = probeHandle
+                LOGGER.info("UiTestDaemonClient: daemon ready on port $port, handle='$probeHandle'")
                 return
             } catch (e: Exception) {
+                LOGGER.debug("UiTestDaemonClient: probe failed (${e.javaClass.simpleName}: ${e.message}), retrying…")
                 lastError = e
+                runCatching { probeConn?.close() }
                 Thread.sleep(POLL_INTERVAL_MS)
             }
         }
@@ -157,10 +199,49 @@ class UiTestDaemonClient(
     }
 
     /**
-     * Perform the mandatory `Driver.create` handshake.  Returns (and caches) the
-     * driver handle (`"Driver#0"`).  Must be called after [ensureStarted].
+     * Send a `Driver.create` probe on [conn] and return the handle string.
+     * Used inside [ensureStarted]'s readiness poll. Throws on any I/O error.
+     */
+    private fun probeCreate(conn: DaemonConnection): String {
+        val requestId = System.currentTimeMillis().toString()
+        val root = mapper.createObjectNode().apply {
+            put("module", "com.ohos.devicetest.hypiumApiHelper")
+            put("method", "callHypiumApi")
+            putObject("params").apply {
+                put("api", "Driver.create")
+                putNull("this")
+                putArray("args")
+                put("message_type", "hypium")
+            }
+            put("request_id", requestId)
+        }
+        conn.sendLine(mapper.writeValueAsString(root))
+        val line = conn.readLine()
+        val node = mapper.readTree(line)
+        if (node.has("exception")) {
+            throw IOException("daemon exception: ${node.path("exception").asText()}")
+        }
+        val handle = node.path("result").asText()
+        if (handle.isBlank()) throw IOException("blank handle in probe response: $line")
+        return handle
+    }
+
+    /**
+     * Perform the `Driver.create` handshake and cache the driver handle.
+     * If [ensureStarted] already performed the probe create (which it does),
+     * this is a no-op (returns the cached handle).  Can be called explicitly
+     * after [ensureStarted] for compatibility.
+     *
+     * @return The driver handle string (e.g. `"Driver#0"`).
      */
     fun create(): String {
+        // If ensureStarted already set the handle via probe, just return it.
+        val existing = driverHandle
+        if (existing != null) {
+            LOGGER.debug("UiTestDaemonClient: create() returning cached handle='$existing'")
+            return existing
+        }
+
         val resp = sendRequest(
             api = "Driver.create",
             thisHandle = null,
@@ -292,5 +373,9 @@ class UiTestDaemonClient(
     companion object {
         private val LOGGER = LoggerFactory.getLogger(UiTestDaemonClient::class.java)
         private const val POLL_INTERVAL_MS = 200L
+        /** Short read timeout for startup probes — allows rapid retries within startupTimeoutMs. */
+        private const val PROBE_READ_TIMEOUT_MS = 2_000L
+        /** Normal read timeout for the live session after startup is confirmed. */
+        private const val SESSION_READ_TIMEOUT_MS = 30_000L
     }
 }

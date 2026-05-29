@@ -74,6 +74,7 @@ class HarmonyDriverOrientationTest {
             hdc = hdc,
             connFactory = DaemonConnectionFactory { _, _ -> conn },
             startupTimeoutMs = 500L,
+            probeConnFactory = null,   // reuse connFactory (the fake) for probing
         )
     }
 
@@ -273,6 +274,7 @@ class HarmonyDriverOrientationTest {
                 hdc = hdc,
                 connFactory = DaemonConnectionFactory { _, _ -> throw IOException("connection refused") },
                 startupTimeoutMs = 300L,
+                probeConnFactory = null,   // reuse connFactory (always fails) for probing
             )
         }
         val driver = HarmonyDriver(

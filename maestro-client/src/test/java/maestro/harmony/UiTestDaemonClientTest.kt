@@ -81,12 +81,17 @@ class UiTestDaemonClientTest {
     /**
      * Build a [UiTestDaemonClient] ready for testing with a fake connection factory.
      * The factory is pre-configured to return [conn] immediately on first connect.
+     * [probeConnFactory] is set to null so the same fake factory is reused for probing.
      */
     private fun buildClient(
         conn: DaemonConnection,
         hdc: HdcClient = fakeHdc(),
     ): UiTestDaemonClient =
-        UiTestDaemonClient(hdc = hdc, connFactory = factoryThatReturns(conn))
+        UiTestDaemonClient(
+            hdc = hdc,
+            connFactory = factoryThatReturns(conn),
+            probeConnFactory = null,
+        )
 
     // -----------------------------------------------------------------------
     // Task 9.1 L2 — Driver.create envelope + handle parsing
@@ -216,7 +221,8 @@ class UiTestDaemonClientTest {
             hdc = hdc,
             port = 8012,
             connFactory = factoryThatAlwaysFails(),
-            startupTimeoutMs = 400L,   // short timeout so the test doesn't take 5 s
+            startupTimeoutMs = 400L,   // short timeout so the test doesn't take long
+            probeConnFactory = null,   // reuse connFactory (which always fails) for probing too
         )
         val ex = assertThrows<IllegalStateException> {
             client.ensureStarted()
@@ -228,19 +234,21 @@ class UiTestDaemonClientTest {
     }
 
     // -----------------------------------------------------------------------
-    // callApi before create throws IllegalStateException
+    // callApi before ensureStarted throws IllegalStateException
     // -----------------------------------------------------------------------
 
     @Test
-    fun `callApi before create throws IllegalStateException`() {
+    fun `callApi before ensureStarted throws IllegalStateException`() {
         val conn = FakeDaemonConnection()
         val client = buildClient(conn)
-        client.ensureStarted()
+        // Do NOT call ensureStarted — both connection and handle are null
 
         val ex = assertThrows<IllegalStateException> {
             client.setDisplayRotation(0)
         }
-        assertThat(ex.message).contains("create()")
+        // The error mentions either create() or ensureStarted() depending on which null check fires first
+        assertThat(ex.message).isNotNull()
+        assertThat(ex.message!!.lowercase()).containsMatch("create|ensurestarted")
     }
 
     // -----------------------------------------------------------------------
@@ -254,7 +262,11 @@ class UiTestDaemonClientTest {
         val conn = FakeDaemonConnection()
             .queueResponse("""{"result":"Driver#0"}""")
 
-        val client = UiTestDaemonClient(hdc = hdc, connFactory = factoryThatReturns(conn))
+        val client = UiTestDaemonClient(
+            hdc = hdc,
+            connFactory = factoryThatReturns(conn),
+            probeConnFactory = null,
+        )
         client.ensureStarted()
         client.create()
         client.close()

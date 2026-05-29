@@ -63,8 +63,8 @@ appId: com.example.myapp
 
 ## Supported capabilities
 
-27 of 40 `Driver` interface methods are implemented, 4 are matched no-ops (same as
-Android), and 9 are currently gaps. See the full matrix:
+28 of 40 `Driver` interface methods are implemented, 4 are matched no-ops (same as
+Android), and 8 are currently gaps. See the full matrix:
 
 [docs/superpowers/plans/harmony-capability-matrix.md](superpowers/plans/harmony-capability-matrix.md)
 
@@ -80,6 +80,43 @@ Android), and 9 are currently gaps. See the full matrix:
 | Screenshot | internal — used by `waitUntilVisible` and debug output |
 | Open URL / deeplink | `openLink` |
 | Keyboard detection | `isKeyboardVisible` / `hideKeyboard` |
+| Screen orientation | `setOrientation` (see below) |
+
+## Screen orientation
+
+`setOrientation` is implemented via the HarmonyOS uitest daemon (TCP port 8012,
+`Driver.setDisplayRotation`). It works when the device has the uitest agent deployed at
+`/data/local/tmp/agent.so`.
+
+**DevEco Studio deploys the agent automatically** whenever you run a UI test from the IDE.
+If you are running Maestro on a device that has never had a DevEco UI test run (e.g. a CI
+device with only `hdc` tooling), you will need to deploy the agent manually — see the
+[hmdriver2 project](https://github.com/codematrixer/hmdriver2) for an MIT-licensed example.
+
+**Maestro does not vendor or download the agent binary** (the `.so` is derived from the
+HarmonyOS uitest SDK and cannot be shipped in the Apache-2.0 Maestro tree without legal
+sign-off from Huawei).
+
+If the agent is absent and the daemon cannot start, `setOrientation` raises an
+`IllegalStateException` with an actionable message:
+
+```
+HarmonyOS uitest daemon did not start on port 8012 — the device needs the uitest agent
+deployed (DevEco pushes it automatically; or deploy via hmdriver2). See docs/harmonyos.md.
+```
+
+**Orientation mapping:**
+
+| Maestro `DeviceOrientation` | HarmonyOS `DisplayRotation` | Degrees |
+|-----------------------------|-----------------------------|---------|
+| `PORTRAIT`                  | `ROTATION_0` (0)            | 0°      |
+| `LANDSCAPE_LEFT`            | `ROTATION_90` (1)           | 90° CW  |
+| `UPSIDE_DOWN`               | `ROTATION_180` (2)          | 180°    |
+| `LANDSCAPE_RIGHT`           | `ROTATION_270` (3)          | 270° CW |
+
+**Note:** rotation only takes visible effect when the foreground app supports landscape
+orientation (same caveat as Android per-activity orientation locks). Portrait-locked windows
+such as the launcher will snap back even after a successful API call.
 
 ### Deferred features (GAPs)
 
@@ -91,7 +128,6 @@ implemented. They throw `UnsupportedOperationException` at runtime:
 | `setPermissions` | No `hdc shell` permission-grant mechanism |
 | `addMedia` | `/sdcard/` and `/storage/media/` are inaccessible via `hdc shell` |
 | `setLocation` | No `hdc shell` GNSS-injection verb |
-| `setOrientation` | Requires uitest daemon; no CLI equivalent |
 | `setAirplaneMode` / `isAirplaneModeEnabled` | Connectivity CLI not accessible |
 | `setProxy` / `resetProxy` | No `settings put global http_proxy` on HarmonyOS |
 | `startScreenRecording` | `uitest screenCap` produces stills only; no video recording |
