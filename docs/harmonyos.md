@@ -55,9 +55,11 @@ appId: com.example.myapp
 ```
 
 > **Note on `permissions: {}`** — HarmonyOS has no `hdc`-accessible shell verb for
-> granting runtime permissions. Maestro's default `launchApp` behaviour attempts to
-> grant `all: allow`, which would throw an error. Pass `permissions: {}` in your flow
-> to skip the grant step.
+> granting runtime permissions. Passing `permissions: {}` is a deliberate no-op: the
+> driver skips the grant step silently. A non-empty permissions map (e.g.
+> `permissions: {camera: allow}`) will throw `UnsupportedOperationException` at
+> runtime, surfacing the gap loudly. Bare `launchApp` (no `permissions` key) also
+> works correctly — Orchestra defaults to `null` which skips the call entirely.
 
 ## Supported capabilities
 
@@ -110,6 +112,6 @@ maestro --platform HarmonyOS --device 56T0225315000402 test flow.yaml
 | Symptom | Fix |
 |---------|-----|
 | `hdc list targets` shows nothing | Replug USB, re-accept the trust prompt, check developer mode |
-| `Unable to set permissions` error | Add `permissions: {}` to your `launchApp` step |
+| `UnsupportedOperationException: setPermissions` | Your flow uses a non-empty `permissions` map — replace with `permissions: {}` to skip the grant step (HarmonyOS has no shell grant mechanism) |
 | `uitest dumpLayout` returns empty JSON | Ensure the app is fully loaded; add a `- wait: 2000` before `assertVisible` |
 | App not found (`aa start` fails) | Confirm the bundle name with `hdc shell bm dump -a` |

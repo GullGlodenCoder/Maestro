@@ -70,7 +70,7 @@ class HarmonyAppManager(private val hdc: HdcClient) {
     }
 
     private fun fetchAndParse(bundle: String): AbilityInfo {
-        val raw = hdc.shell("bm dump -n $bundle")
+        val raw = hdc.shell("bm dump -n ${shellQuote(bundle)}")
         val json = stripBundlePrefix(raw)
         val root: JsonNode = try {
             mapper.readTree(json)

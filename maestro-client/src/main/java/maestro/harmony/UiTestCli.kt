@@ -43,24 +43,6 @@ class UiTestCli(private val hdc: HdcClient) {
     private companion object {
         const val DUMP_REMOTE_PATH = "/data/local/tmp/maestro_dump.json"
         const val SCREENCAP_REMOTE_PATH = "/data/local/tmp/maestro_screen.png"
-
-        /**
-         * Wrap [text] in single-quotes for the device shell, escaping any embedded
-         * single-quote characters using the `'\''` technique:
-         *
-         * - Close the current single-quoted segment: `'`
-         * - Emit a backslash-quoted single-quote: `\'`
-         * - Open a new single-quoted segment: `'`
-         *
-         * Examples:
-         * - `hello world`  → `'hello world'`
-         * - `it's`        → `'it'\''s'`
-         * - `say "hi"`   → `'say "hi"'`
-         */
-        fun shellQuote(text: String): String {
-            val escaped = text.replace("'", "'\\''")
-            return "'$escaped'"
-        }
     }
 
     /**

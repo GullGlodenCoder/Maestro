@@ -37,6 +37,7 @@ import maestro.harmony.HarmonyKeyMap
 import maestro.harmony.HarmonySwipeUtils
 import maestro.harmony.HdcClient
 import maestro.harmony.UiTestCli
+import maestro.harmony.shellQuote
 import maestro.utils.ScreenshotUtils
 import okio.Sink
 import okio.buffer
@@ -44,17 +45,25 @@ import org.slf4j.LoggerFactory
 import java.io.File
 
 /**
- * HarmonyOS driver skeleton — Phase P2.
+ * HarmonyOS driver — read, write, and app-lifecycle capabilities fully implemented.
  *
- * Lifecycle (open/close) is fully implemented.
- * Methods required in later phases throw [UnsupportedOperationException].
+ * Implemented capabilities (27 of ~40 Driver methods):
+ *  - Connectivity: [open]/[close]/[isShutdown], [capabilities], [name]
+ *  - Screen/hierarchy: [deviceInfo], [contentDescriptor], [takeScreenshot]
+ *  - Input: [tap], [longPress], [backPress], [pressKey], [swipe], [scrollVertical],
+ *    [inputText], [eraseText], [hideKeyboard], [isKeyboardVisible]
+ *  - Wait: [waitUntilScreenIsStatic], [waitForAppToSettle]
+ *  - App lifecycle: [launchApp], [stopApp], [killApp], [clearAppState], [openLink]
+ *  - No-ops (matched to Android): [clearKeychain], [isUnicodeInputSupported]
  *
- * open() verifies connectivity via [listTargetsFn] (defaults to [HdcClient.listTargets])
- * and sets [open] = true.
- * It does NOT start the uitest daemon (deferred to a later phase).
+ * 9 system capabilities are GAPs that throw [UnsupportedOperationException]:
+ *  setPermissions (non-empty map), addMedia, setLocation, setOrientation,
+ *  setProxy, resetProxy, setAirplaneMode, isAirplaneModeEnabled, startScreenRecording.
+ *  See docs/superpowers/plans/harmony-capability-matrix.md for the full matrix.
  *
- * close() sets [open] = false.
- * Daemon/port-forward teardown will be added by the phase that introduces the forward.
+ * All shell arguments passed to `hdc shell` are quoted via [shellQuote] to prevent
+ * word-splitting on URLs, bundle names, or launch-arg values that contain shell-special
+ * characters (?, &, ;, space, etc.).
  *
  * @param listTargetsFn Injectable function for listing connected targets — allows unit testing
  *   without a real device. Defaults to [HdcClient.listTargets].
@@ -248,13 +257,14 @@ class HarmonyDriver(
     override fun launchApp(appId: String, launchArguments: Map<String, Any>) {
         val info = appManager.resolveMainAbility(appId)
         val cmd = buildString {
-            append("aa start -b ${info.bundle} -a ${info.ability} -m ${info.module}")
+            append("aa start -b ${shellQuote(info.bundle)} -a ${shellQuote(info.ability)} -m ${shellQuote(info.module)}")
             for ((key, value) in launchArguments) {
+                val qKey = shellQuote(key)
                 when (value) {
-                    is Boolean -> append(" --pb $key $value")
-                    is Int -> append(" --pi $key $value")
-                    is Long -> append(" --pi $key $value")
-                    else -> append(" --ps $key $value")
+                    is Boolean -> append(" --pb $qKey $value")
+                    is Int -> append(" --pi $qKey $value")
+                    is Long -> append(" --pi $qKey $value")
+                    else -> append(" --ps $qKey ${shellQuote(value.toString())}")
                 }
             }
         }
@@ -268,7 +278,7 @@ class HarmonyDriver(
      */
     override fun stopApp(appId: String) {
         LOGGER.info("HarmonyDriver: stopApp → aa force-stop $appId")
-        hdc.shell("aa force-stop $appId")
+        hdc.shell("aa force-stop ${shellQuote(appId)}")
     }
 
     /**
@@ -278,7 +288,7 @@ class HarmonyDriver(
      */
     override fun killApp(appId: String) {
         LOGGER.info("HarmonyDriver: killApp → aa force-stop $appId")
-        hdc.shell("aa force-stop $appId")
+        hdc.shell("aa force-stop ${shellQuote(appId)}")
     }
 
     /**
@@ -287,8 +297,9 @@ class HarmonyDriver(
      */
     override fun clearAppState(appId: String) {
         LOGGER.info("HarmonyDriver: clearAppState → bm clean -n $appId -d / -c")
-        hdc.shell("bm clean -n $appId -d")
-        hdc.shell("bm clean -n $appId -c")
+        val qAppId = shellQuote(appId)
+        hdc.shell("bm clean -n $qAppId -d")
+        hdc.shell("bm clean -n $qAppId -c")
     }
 
     /**
@@ -298,7 +309,7 @@ class HarmonyDriver(
      */
     override fun openLink(link: String, appId: String?, autoVerify: Boolean, browser: Boolean) {
         LOGGER.info("HarmonyDriver: openLink → aa start -U $link")
-        hdc.shell("aa start -U $link")
+        hdc.shell("aa start -U ${shellQuote(link)}")
     }
 
     /**
@@ -314,8 +325,17 @@ class HarmonyDriver(
      * GAP — HarmonyOS has no `hdc`-accessible shell verb to grant runtime permissions.
      * `atm dump` is read-only; `acl` is not present on this device.
      * A privileged on-device agent (e.g. ArkTS shell service) would be required.
+     *
+     * When [permissions] is empty (e.g. `permissions: {}` in a flow file), this is a
+     * deliberate no-op: users commonly pass an empty map to skip the grant step
+     * (see docs/harmonyos.md). Only a non-empty map — a real grant request — throws,
+     * so that unexpected permission requirements surface loudly.
      */
     override fun setPermissions(appId: String, permissions: Map<String, String>) {
+        if (permissions.isEmpty()) {
+            LOGGER.debug("HarmonyDriver: setPermissions called with empty map — no-op (no hdc grant mechanism)")
+            return
+        }
         throw UnsupportedOperationException(
             "HarmonyDriver: setPermissions (grant) not supported on HarmonyOS — " +
                 "no hdc grant mechanism; requires a privileged on-device agent"
