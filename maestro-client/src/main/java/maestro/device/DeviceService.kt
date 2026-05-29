@@ -7,6 +7,7 @@ import maestro.device.util.AvdDevice
 import maestro.device.util.PrintUtils
 import maestro.drivers.AndroidDriver
 import maestro.drivers.CdpWebDriver
+import maestro.harmony.HdcClient
 import maestro.utils.MaestroTimer
 import maestro.utils.TempFileHandler
 import okio.buffer
@@ -133,7 +134,10 @@ object DeviceService {
             }
 
             Platform.HARMONY -> {
-                throw UnsupportedOperationException("HarmonyOS device launch is not yet implemented")
+                throw DeviceError(
+                    "Starting a HarmonyOS emulator is not supported yet — connect a device " +
+                        "(hdc list targets) and it will be auto-detected."
+                )
             }
         }
     }
@@ -158,11 +162,28 @@ object DeviceService {
      fun listDevices(includeWeb: Boolean, host: String? = null, port: Int? = null): List<Device> {
         return listAndroidDevices(host, port) +
                 listIOSDevices() +
+                listHarmonyDevices() +
                 if (includeWeb) {
                     listWebDevices()
                 } else {
                     listOf()
                 }
+    }
+
+    fun listHarmonyDevices(
+        listTargetsFn: () -> List<Pair<String, Device.DeviceType>> = { HdcClient.listTargets() },
+    ): List<Device> {
+        return runCatching {
+            listTargetsFn().map { (serial, deviceType) ->
+                Device.Connected(
+                    instanceId = serial,
+                    description = "HarmonyOS device $serial",
+                    platform = Platform.HARMONY,
+                    deviceType = deviceType,
+                    deviceSpec = DeviceSpec.Harmony.DEFAULT,
+                )
+            }
+        }.getOrDefault(emptyList())
     }
 
     fun listWebDevices(): List<Device> {

@@ -32,6 +32,8 @@ import maestro.cli.driver.DriverBuilder
 import maestro.cli.driver.RealIOSDeviceDriver
 import maestro.cli.util.PrintUtils
 import maestro.device.Platform
+import maestro.drivers.HarmonyDriver
+import maestro.harmony.HdcClient
 import maestro.utils.CliInsights
 import maestro.cli.report.TestDebugReporter
 import maestro.cli.util.ScreenReporter
@@ -225,6 +227,11 @@ object MaestroSessionManager {
                     )
 
                     Platform.WEB -> pickWebDevice(isStudio, isHeadless, screenSize)
+
+                    Platform.HARMONY -> createHarmony(
+                        selectedDevice.device.instanceId,
+                        !connectToExistingSession,
+                    )
                 },
                 device = selectedDevice.device,
             )
@@ -351,6 +358,14 @@ object MaestroSessionManager {
             driver = driver,
             openDriver = openDriver,
         )
+    }
+
+    private fun createHarmony(
+        instanceId: String,
+        openDriver: Boolean,
+    ): Maestro {
+        val driver = HarmonyDriver(hdc = HdcClient(serial = instanceId))
+        return Maestro.harmony(driver = driver, openDriver = openDriver)
     }
 
     private fun createIOS(

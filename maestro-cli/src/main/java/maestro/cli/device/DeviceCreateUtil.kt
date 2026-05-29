@@ -2,6 +2,7 @@ package maestro.cli.device
 
 import maestro.device.DeviceService
 import maestro.device.Device
+import maestro.device.DeviceError
 import maestro.device.Platform
 import maestro.cli.CliError
 import maestro.cli.util.*
@@ -22,6 +23,10 @@ object DeviceCreateUtil {
             modelId = deviceSpec.model,
             deviceType = Device.DeviceType.BROWSER,
             deviceSpec = deviceSpec,
+        )
+        is DeviceSpec.Harmony -> throw DeviceError(
+            "Starting a HarmonyOS emulator is not supported yet — connect a device " +
+                "(hdc list targets) and it will be auto-detected."
         )
     }
 

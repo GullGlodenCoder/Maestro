@@ -74,6 +74,9 @@ internal class McpMaestroSessionManager : AutoCloseable {
             Platform.ANDROID -> createAndroidSession(device, streamDeviceType)
             Platform.IOS -> createIosSession(device, streamDeviceType)
             Platform.WEB -> createWebSession()
+            Platform.HARMONY -> throw UnsupportedOperationException(
+                "HarmonyOS is not yet supported by the MCP server"
+            )
         }
     }
 

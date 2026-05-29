@@ -11,6 +11,7 @@ import maestro.device.CPU_ARCHITECTURE
 import maestro.device.DeviceSpec
 import maestro.device.Platform
 import maestro.device.locale.AndroidLocale
+import maestro.device.locale.HarmonyLocale
 import maestro.device.locale.IosLocale
 import maestro.device.locale.WebLocale
 import picocli.CommandLine
@@ -118,6 +119,14 @@ class StartDeviceCommand : Callable<Int> {
                     model = deviceModel ?: default.model,
                     os = deviceOs ?: osVersion ?: default.os,
                     locale = deviceLocale?.let { WebLocale.fromString(it) } ?: default.locale,
+                )
+            }
+            Platform.HARMONY -> {
+                val default = DeviceSpec.Harmony.DEFAULT
+                DeviceSpec.Harmony(
+                    model = deviceModel ?: default.model,
+                    os = deviceOs ?: osVersion?.let { "harmony-$it" } ?: default.os,
+                    locale = deviceLocale?.let { HarmonyLocale.fromString(it) } ?: default.locale,
                 )
             }
         }
