@@ -343,19 +343,80 @@ class HarmonyDriver(
     // Methods deferred to P7 (system / misc)
     // -------------------------------------------------------------------------
 
-    override fun setLocation(latitude: Double, longitude: Double): Unit = notYet("setLocation")
+    /**
+     * GAP — Mock GPS injection requires a privileged system API not accessible via `hdc`.
+     * No `hdc shell` verb exists to simulate GNSS location; confirmed against P0 device facts.
+     */
+    override fun setLocation(latitude: Double, longitude: Double) {
+        throw UnsupportedOperationException(
+            "HarmonyDriver: setLocation not supported on HarmonyOS — " +
+                "no platform CLI mechanism (see capability matrix)"
+        )
+    }
 
-    override fun setOrientation(orientation: DeviceOrientation): Unit = notYet("setOrientation")
+    /**
+     * GAP — Screen rotation requires `Driver.setDisplayRotation` from the uitest daemon,
+     * which is a deferred phase. No `hdc shell` CLI equivalent exists.
+     */
+    override fun setOrientation(orientation: DeviceOrientation) {
+        throw UnsupportedOperationException(
+            "HarmonyDriver: setOrientation not supported on HarmonyOS via CLI — " +
+                "requires the uitest daemon (Driver.setDisplayRotation), deferred to a future phase"
+        )
+    }
 
-    override fun setProxy(host: String, port: Int): Unit = notYet("setProxy")
+    /**
+     * GAP — HarmonyOS provides no `settings put global http_proxy`-style CLI.
+     * No hdc-shell proxy verb exists; confirmed against P0 device facts.
+     */
+    override fun setProxy(host: String, port: Int) {
+        throw UnsupportedOperationException(
+            "HarmonyDriver: setProxy not supported on HarmonyOS — " +
+                "no platform CLI mechanism (see capability matrix)"
+        )
+    }
 
-    override fun resetProxy(): Unit = notYet("resetProxy")
+    /**
+     * GAP — Counterpart to [setProxy]; same constraint applies.
+     */
+    override fun resetProxy() {
+        throw UnsupportedOperationException(
+            "HarmonyDriver: resetProxy not supported on HarmonyOS — " +
+                "no platform CLI mechanism (see capability matrix)"
+        )
+    }
 
-    override fun setAirplaneMode(enabled: Boolean): Unit = notYet("setAirplaneMode")
+    /**
+     * GAP — No connectivity CLI (`cmd connectivity`, `svc wifi`) is available via `hdc shell`.
+     * Confirmed against P0 device facts.
+     */
+    override fun setAirplaneMode(enabled: Boolean) {
+        throw UnsupportedOperationException(
+            "HarmonyDriver: setAirplaneMode not supported on HarmonyOS — " +
+                "no platform CLI mechanism (see capability matrix)"
+        )
+    }
 
-    override fun isAirplaneModeEnabled(): Boolean = notYet("isAirplaneModeEnabled")
+    /**
+     * GAP — Same connectivity CLI constraint as [setAirplaneMode].
+     */
+    override fun isAirplaneModeEnabled(): Boolean {
+        throw UnsupportedOperationException(
+            "HarmonyDriver: isAirplaneModeEnabled not supported on HarmonyOS — " +
+                "no platform CLI mechanism (see capability matrix)"
+        )
+    }
 
-    override fun startScreenRecording(out: Sink): ScreenRecording = notYet("startScreenRecording")
+    /**
+     * GAP — `uitest screenCap` produces still images only; no video/screen-recording
+     * CLI exists on HarmonyOS. Confirmed against P0 device facts.
+     */
+    override fun startScreenRecording(out: Sink): ScreenRecording {
+        throw UnsupportedOperationException(
+            "HarmonyDriver: startScreenRecording not supported on HarmonyOS — " +
+                "no platform CLI mechanism (see capability matrix)"
+        )
+    }
 
     /**
      * Detect whether the soft keyboard is on screen by inspecting per-window layout.
@@ -410,9 +471,6 @@ class HarmonyDriver(
         val (x1, y1, x2, y2) = match.destructured
         return Pair(x2.toInt() - x1.toInt(), y2.toInt() - y1.toInt())
     }
-
-    private fun <T> notYet(method: String): T =
-        throw UnsupportedOperationException("HarmonyDriver: $method not yet implemented")
 
     companion object {
         private val LOGGER = LoggerFactory.getLogger(HarmonyDriver::class.java)

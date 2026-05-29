@@ -173,6 +173,39 @@ class HarmonyDriverTest {
     }
 
     // -------------------------------------------------------------------------
+    // Task 7.2 — GAP methods: consolidated "no silent no-op" contract test
+    // -------------------------------------------------------------------------
+
+    /**
+     * Every method confirmed as a GAP (no HarmonyOS hdc-shell mechanism) MUST throw
+     * [UnsupportedOperationException] — never silently no-op. This test locks that contract
+     * for all nine gap methods: setLocation, setOrientation, setProxy, resetProxy,
+     * setAirplaneMode, isAirplaneModeEnabled, startScreenRecording, setPermissions, addMedia.
+     */
+    @Test
+    fun `all GAP methods throw UnsupportedOperationException`() {
+        val driver = buildDriverWithMockUiTest()
+
+        assertThrows<UnsupportedOperationException> { driver.setLocation(0.0, 0.0) }
+        assertThrows<UnsupportedOperationException> {
+            driver.setOrientation(maestro.device.DeviceOrientation.LANDSCAPE_LEFT)
+        }
+        assertThrows<UnsupportedOperationException> { driver.setProxy("localhost", 8080) }
+        assertThrows<UnsupportedOperationException> { driver.resetProxy() }
+        assertThrows<UnsupportedOperationException> { driver.setAirplaneMode(true) }
+        assertThrows<UnsupportedOperationException> { driver.isAirplaneModeEnabled() }
+        assertThrows<UnsupportedOperationException> {
+            driver.startScreenRecording(okio.Buffer())
+        }
+        assertThrows<UnsupportedOperationException> {
+            driver.setPermissions("com.example", mapOf("ohos.permission.CAMERA" to "allow"))
+        }
+        assertThrows<UnsupportedOperationException> {
+            driver.addMedia(listOf(java.io.File("/tmp/test.jpg")))
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // Representative throwers — deferred methods
     // -------------------------------------------------------------------------
 
