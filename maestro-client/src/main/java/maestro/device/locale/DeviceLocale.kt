@@ -1,7 +1,6 @@
 package maestro.device.locale
 
 import maestro.device.Platform
-import maestro.device.locale.HarmonyLocale
 import java.util.Locale
 
 /**

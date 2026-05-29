@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ser.std.StdSerializer
 import maestro.device.Platform
 import maestro.device.locale.AndroidLocale
 import maestro.device.locale.DeviceLocale
+import maestro.device.locale.HarmonyLocale
 import maestro.device.locale.IosLocale
 import maestro.device.locale.WebLocale
 
@@ -52,5 +53,13 @@ class WebLocaleDeserializer : StdDeserializer<WebLocale>(WebLocale::class.java) 
     val node = p.codec.readTree<JsonNode>(p)
     val code = node.get("code").asText()
     return WebLocale.fromString(code)
+  }
+}
+
+class HarmonyLocaleDeserializer : StdDeserializer<HarmonyLocale>(HarmonyLocale::class.java) {
+  override fun deserialize(p: JsonParser, ctxt: DeserializationContext): HarmonyLocale {
+    val node = p.codec.readTree<JsonNode>(p)
+    val code = node.get("code").asText()
+    return HarmonyLocale.fromString(code)
   }
 }
