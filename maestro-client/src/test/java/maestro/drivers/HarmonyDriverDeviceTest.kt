@@ -331,8 +331,15 @@ class HarmonyDriverDeviceTest {
 
             // Launch settings via HarmonyDriver.launchApp()
             driver.launchApp("com.huawei.hmos.settings", emptyMap())
-            // Poll up to 10s for SearchField to appear
-            val classes = pollForClass(driver, "SearchField", timeoutMs = 10_000)
+            // Poll up to 10s for SearchField to appear.
+            // If a com.ohos.sceneboard overlay (SheetWrapper) blocks the view, dismiss it
+            // with a Back press and poll for another 5s.
+            var classes = pollForClass(driver, "SearchField", timeoutMs = 10_000)
+            if (!classes.contains("SearchField") && classes.contains("SheetWrapper")) {
+                driver.backPress()
+                Thread.sleep(500)
+                classes = pollForClass(driver, "SearchField", timeoutMs = 5_000)
+            }
 
             // KEY ASSERTION: Settings SearchField is visible → settings is foreground
             assertThat(classes).contains("SearchField")

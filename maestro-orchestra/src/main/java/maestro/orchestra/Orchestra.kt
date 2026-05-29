@@ -1130,6 +1130,15 @@ class Orchestra(
             // For testing convenience, default to allow all on app launch
             val permissions = command.permissions ?: mapOf("all" to "allow")
             maestro.setPermissions(command.appId, permissions)
+        } catch (e: UnsupportedOperationException) {
+            // Some platforms (e.g. HarmonyOS) do not support runtime permission granting.
+            // When the flow did not explicitly set permissions (i.e. we used the default
+            // "all: allow"), treat this as a non-fatal warning so the launch can continue.
+            if (command.permissions == null) {
+                logger.warn("setPermissions not supported on this platform, skipping: ${e.message}")
+            } else {
+                throw MaestroException.UnableToSetPermissions("Unable to set permissions for app ${command.appId}: ${e.message}", e)
+            }
         } catch (e: Exception) {
             logger.error("Failed to set permissions", e)
             throw MaestroException.UnableToSetPermissions("Unable to set permissions for app ${command.appId}: ${e.message}", e)

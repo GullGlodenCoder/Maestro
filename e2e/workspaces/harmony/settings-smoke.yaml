@@ -3,13 +3,12 @@ tags:
   - passing
   - harmony
 ---
-# permissions: {} prevents Orchestra from attempting the default "all: allow"
-# grant (which is a GAP on HarmonyOS — no hdc permission-grant mechanism exists).
-- launchApp:
-    permissions: {}
+# HarmonyOS: permission grant is not supported (GAP) — Orchestra automatically
+# skips the default "all: allow" grant on platforms that do not support it.
+- launchApp
 # Verify Settings is in the foreground (read path)
 - assertVisible: "设置"
-# Tap the search field (exercises tapOn path)
+# Tap the search field by its resource-id (exercises tapOn path)
 - tapOn:
     id: "__SearchField__homPageSearchInput"
 # Type a search query (exercises inputText / write path)

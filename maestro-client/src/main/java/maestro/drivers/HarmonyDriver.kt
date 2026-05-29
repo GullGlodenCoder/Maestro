@@ -314,14 +314,8 @@ class HarmonyDriver(
      * GAP — HarmonyOS has no `hdc`-accessible shell verb to grant runtime permissions.
      * `atm dump` is read-only; `acl` is not present on this device.
      * A privileged on-device agent (e.g. ArkTS shell service) would be required.
-     *
-     * An empty [permissions] map is treated as a no-op so that Orchestra's default
-     * `launchApp` path (which passes `{"all": "allow"}` unless overridden) can be
-     * bypassed by callers that pass an empty map via the flow YAML
-     * (`permissions: {}`).
      */
     override fun setPermissions(appId: String, permissions: Map<String, String>) {
-        if (permissions.isEmpty()) return  // no-op: nothing to grant
         throw UnsupportedOperationException(
             "HarmonyDriver: setPermissions (grant) not supported on HarmonyOS — " +
                 "no hdc grant mechanism; requires a privileged on-device agent"
