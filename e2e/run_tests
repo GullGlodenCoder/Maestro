@@ -23,7 +23,8 @@ case "$platform" in
 	android) exclude_tags="ios,web,$cloud" ;;
 	ios)     exclude_tags="android,$cloud,web" ;;
 	web)     exclude_tags="android,ios,$cloud" ;;
-	*)       echo "usage: $0 <android|ios|web>"; exit 1 ;;
+	harmony) exclude_tags="android,ios,web,$cloud" ;;
+	*)       echo "usage: $0 <android|ios|web|harmony>"; exit 1 ;;
 esac
 
 app_filter="${MAESTRO_APP:-}"
@@ -96,6 +97,16 @@ if [ -n "$flow_path" ]; then
 	###
 	app_name="${app_filter:-demo_app}"
 	_run_single_flow "$app_name" "$flow_path"
+elif [ "$platform" = "harmony" ]; then
+	###
+	### HarmonyOS: run harmony-tagged tests in workspaces/harmony only.
+	### No demo_app build exists for HarmonyOS (Flutter not supported).
+	###
+	workspace_dir="./workspaces/harmony"
+	app_name="harmony"
+
+	_h1 "run tests for app \"$app_name\" on platform \"$platform\""
+	_run_passing "$app_name" "$workspace_dir"
 elif [ "$platform" = "web" ]; then
 	###
 	### Web: run web-tagged tests for demo_app only
