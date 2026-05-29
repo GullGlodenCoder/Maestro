@@ -46,21 +46,20 @@ import java.io.File
  * and sets [open] = true.
  * It does NOT start the uitest daemon (deferred to a later phase).
  *
- * close() removes any port forward that was established and sets [open] = false.
+ * close() sets [open] = false.
+ * Daemon/port-forward teardown will be added by the phase that introduces the forward.
  *
  * @param listTargetsFn Injectable function for listing connected targets — allows unit testing
  *   without a real device. Defaults to [HdcClient.listTargets].
  */
 class HarmonyDriver(
     private val hdc: HdcClient,
-    private val hostPort: Int = 8012,
     private val uiTest: UiTestCli = UiTestCli(hdc),
     private val listTargetsFn: () -> List<Pair<String, Device.DeviceType>> =
         { HdcClient.listTargets() },
 ) : Driver {
 
     private var open = false
-    private var forwardActive = false
 
     // -------------------------------------------------------------------------
     // Fully implemented methods
@@ -83,14 +82,7 @@ class HarmonyDriver(
     }
 
     override fun close() {
-        if (forwardActive) {
-            try {
-                hdc.killForward(hostPort, hostPort)
-            } catch (e: Exception) {
-                LOGGER.warn("HarmonyDriver: failed to remove port forward on close: ${e.message}")
-            }
-            forwardActive = false
-        }
+        // Daemon/port-forward teardown will be added by the phase that introduces the forward.
         open = false
         LOGGER.info("HarmonyDriver closed for device '${hdc.serial}'")
     }

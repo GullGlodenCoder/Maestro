@@ -36,7 +36,11 @@ fun interface ProcessRunner {
 }
 
 /**
- * Default implementation using ProcessBuilder; merges stderr into a separate capture.
+ * Default implementation using ProcessBuilder; captures stdout and stderr separately.
+ *
+ * stderr is drained concurrently on a background thread to avoid pipe-buffer deadlock
+ * that would occur if the process fills the stderr pipe while the main thread is still
+ * blocking on stdout (and vice versa).
  */
 object DefaultProcessRunner : ProcessRunner {
     override fun run(command: List<String>): ProcessResult {
@@ -44,8 +48,14 @@ object DefaultProcessRunner : ProcessRunner {
             .redirectErrorStream(false)
             .start()
 
+        var stderr = ""
+        val stderrThread = Thread {
+            stderr = process.errorStream.bufferedReader().readText()
+        }
+        stderrThread.start()
+
         val stdout = process.inputStream.bufferedReader().readText()
-        val stderr = process.errorStream.bufferedReader().readText()
+        stderrThread.join()
         val exitCode = process.waitFor()
         return ProcessResult(exitCode, stdout, stderr)
     }
@@ -152,8 +162,11 @@ class HdcClient(
                     val deviceType = when {
                         connType.equals("USB", ignoreCase = true) -> Device.DeviceType.REAL
                         connType.equals("TCP", ignoreCase = true) -> {
-                            // serial for TCP targets is typically host:port
-                            val host = serial.substringBefore(":")
+                            // serial for TCP targets is typically host:port or [::1]:port (IPv6)
+                            val host = if (serial.startsWith("["))
+                                serial.substringAfter("[").substringBefore("]")
+                            else
+                                serial.substringBefore(":")
                             if (LOOPBACK_PREFIXES.any { host.startsWith(it) || host == it }) {
                                 Device.DeviceType.EMULATOR
                             } else {

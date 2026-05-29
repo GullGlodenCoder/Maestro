@@ -98,12 +98,24 @@ class UiTestCli(private val hdc: HdcClient) {
         hdc.shell("uitest uiInput swipe $x1 $y1 $x2 $y2 $velocity")
     }
 
-    /** `uitest uiInput inputText <x> <y> <text>` */
+    /**
+     * `uitest uiInput inputText <x> <y> <text>`
+     *
+     * **Note (P5):** Text containing spaces or special shell characters is not yet escaped
+     * and will be split into multiple shell arguments, producing incorrect behaviour.
+     * Shell-escaping is deferred to Phase P5.
+     */
     fun uiInputText(x: Int, y: Int, text: String) {
         hdc.shell("uitest uiInput inputText $x $y $text")
     }
 
-    /** `uitest uiInput text <text>` — sends text to the currently focused element */
+    /**
+     * `uitest uiInput text <text>` — sends text to the currently focused element.
+     *
+     * **Note (P5):** Text containing spaces or special shell characters is not yet escaped
+     * and will be split into multiple shell arguments, producing incorrect behaviour.
+     * Shell-escaping is deferred to Phase P5.
+     */
     fun uiInputTextFocused(text: String) {
         hdc.shell("uitest uiInput text $text")
     }
