@@ -514,4 +514,75 @@ class HarmonyDriverDeviceTest {
             driver.close()
         }
     }
+
+    // =========================================================================
+    // Task 7.3 — isKeyboardVisible L3 on real device
+    // =========================================================================
+
+    /**
+     * isKeyboardVisible() returns true when the soft keyboard is on-screen, false when dismissed.
+     *
+     * Procedure:
+     * 1. Launch Settings (has a SearchField).
+     * 2. Tap the SearchField to focus it — the soft keyboard appears.
+     * 3. Assert isKeyboardVisible() == true.
+     * 4. Dismiss the keyboard via Back press.
+     * 5. Assert isKeyboardVisible() == false.
+     * 6. Cleanup: force-stop Settings, return to home.
+     *
+     * Detection relies on UiTestCli.dumpLayoutPerWindow() (`uitest dumpLayout -i`) which
+     * exposes the IME window (`bundleName == "com.huawei.hmos.inputmethod"`) absent from
+     * the default merged dump.
+     *
+     * Evidence: verbatim read-back from the assertions below.
+     */
+    @Test
+    fun `isKeyboardVisible returns true when keyboard shown false when dismissed on real device`() {
+        val driver = buildRealDriver()
+        driver.open()
+        try {
+            // Start from home
+            driver.pressKey(KeyCode.HOME)
+            Thread.sleep(1000)
+
+            // Launch Settings
+            hdcClient().shell(
+                "aa start -b com.huawei.hmos.settings -a com.huawei.hmos.settings.MainAbility"
+            )
+            Thread.sleep(3000)
+
+            // Find the SearchField bounds → compute center
+            val hierarchy = driver.contentDescriptor()
+            val searchFieldNode = hierarchy.aggregate()
+                .firstOrNull { it.attributes["class"] == "SearchField" }
+            assertThat(searchFieldNode).isNotNull()
+
+            val bounds = searchFieldNode!!.attributes["bounds"]!!
+            val nums = bounds.replace("[", "").replace("]", " ").trim()
+                .split(",", " ").filter { it.isNotBlank() }.map { it.toInt() }
+            val centerX = (nums[0] + nums[2]) / 2
+            val centerY = (nums[1] + nums[3]) / 2
+
+            // Tap the SearchField to focus it — soft keyboard should appear
+            driver.tap(Point(centerX, centerY))
+            Thread.sleep(1500)
+
+            // KEY ASSERTION 1: keyboard is visible
+            val keyboardVisibleAfterTap = driver.isKeyboardVisible()
+            assertThat(keyboardVisibleAfterTap).isTrue()
+
+            // Dismiss keyboard with Back
+            driver.backPress()
+            Thread.sleep(1000)
+
+            // KEY ASSERTION 2: keyboard is gone
+            val keyboardVisibleAfterBack = driver.isKeyboardVisible()
+            assertThat(keyboardVisibleAfterBack).isFalse()
+
+        } finally {
+            hdcClient().shell("aa force-stop com.huawei.hmos.settings")
+            driver.pressKey(KeyCode.HOME)
+            driver.close()
+        }
+    }
 }
