@@ -35,12 +35,32 @@ import java.nio.file.Files
  *   - `uitest uiInput keyEvent <key>`
  *
  * Note: ms→velocity conversion is NOT done here — callers supply velocity directly.
+ * Text arguments are single-quote-escaped so that spaces and shell-special characters
+ * reach the device intact (P5 I3 fix).
  */
 class UiTestCli(private val hdc: HdcClient) {
 
     private companion object {
         const val DUMP_REMOTE_PATH = "/data/local/tmp/maestro_dump.json"
         const val SCREENCAP_REMOTE_PATH = "/data/local/tmp/maestro_screen.png"
+
+        /**
+         * Wrap [text] in single-quotes for the device shell, escaping any embedded
+         * single-quote characters using the `'\''` technique:
+         *
+         * - Close the current single-quoted segment: `'`
+         * - Emit a backslash-quoted single-quote: `\'`
+         * - Open a new single-quoted segment: `'`
+         *
+         * Examples:
+         * - `hello world`  → `'hello world'`
+         * - `it's`        → `'it'\''s'`
+         * - `say "hi"`   → `'say "hi"'`
+         */
+        fun shellQuote(text: String): String {
+            val escaped = text.replace("'", "'\\''")
+            return "'$escaped'"
+        }
     }
 
     /**
@@ -101,23 +121,21 @@ class UiTestCli(private val hdc: HdcClient) {
     /**
      * `uitest uiInput inputText <x> <y> <text>`
      *
-     * **Note (P5):** Text containing spaces or special shell characters is not yet escaped
-     * and will be split into multiple shell arguments, producing incorrect behaviour.
-     * Shell-escaping is deferred to Phase P5.
+     * [text] is single-quote-escaped via [shellQuote] so that spaces and shell-special
+     * characters reach the device intact (P5 I3).
      */
     fun uiInputText(x: Int, y: Int, text: String) {
-        hdc.shell("uitest uiInput inputText $x $y $text")
+        hdc.shell("uitest uiInput inputText $x $y ${shellQuote(text)}")
     }
 
     /**
      * `uitest uiInput text <text>` — sends text to the currently focused element.
      *
-     * **Note (P5):** Text containing spaces or special shell characters is not yet escaped
-     * and will be split into multiple shell arguments, producing incorrect behaviour.
-     * Shell-escaping is deferred to Phase P5.
+     * [text] is single-quote-escaped via [shellQuote] so that spaces and shell-special
+     * characters reach the device intact (P5 I3).
      */
     fun uiInputTextFocused(text: String) {
-        hdc.shell("uitest uiInput text $text")
+        hdc.shell("uitest uiInput text ${shellQuote(text)}")
     }
 
     /** `uitest uiInput keyEvent <key>` */

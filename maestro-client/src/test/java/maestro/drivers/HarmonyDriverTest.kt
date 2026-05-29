@@ -182,9 +182,10 @@ class HarmonyDriverTest {
     }
 
     @Test
-    fun `tap throws UnsupportedOperationException`() {
-        val driver = buildDriver()
-        assertThrows<UnsupportedOperationException> { driver.tap(maestro.Point(0, 0)) }
+    fun `tap delegates to uiInputClick (P5)`() {
+        val driver = buildDriverWithMockUiTest()
+        driver.tap(maestro.Point(100, 200))
+        // no exception means implemented; L2 coverage is in HarmonyDriverInputTest
     }
 
     @Test

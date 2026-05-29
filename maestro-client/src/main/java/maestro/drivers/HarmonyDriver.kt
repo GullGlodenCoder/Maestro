@@ -32,8 +32,11 @@ import maestro.device.Device
 import maestro.device.DeviceOrientation
 import maestro.device.Platform
 import maestro.harmony.HarmonyHierarchyParser
+import maestro.harmony.HarmonyKeyMap
+import maestro.harmony.HarmonySwipeUtils
 import maestro.harmony.HdcClient
 import maestro.harmony.UiTestCli
+import maestro.utils.ScreenshotUtils
 import okio.Sink
 import okio.buffer
 import org.slf4j.LoggerFactory
@@ -131,37 +134,98 @@ class HarmonyDriver(
     }
 
     // -------------------------------------------------------------------------
-    // Methods deferred to P5 (input)
+    // Methods implemented in P5 (input)
     // -------------------------------------------------------------------------
 
-    override fun tap(point: Point): Unit = notYet("tap")
+    override fun tap(point: Point) {
+        uiTest.uiInputClick(point.x, point.y)
+    }
 
-    override fun longPress(point: Point): Unit = notYet("longPress")
+    override fun longPress(point: Point) {
+        uiTest.uiInputLongClick(point.x, point.y)
+    }
 
-    override fun swipe(start: Point, end: Point, durationMs: Long): Unit = notYet("swipe")
+    override fun backPress() {
+        uiTest.uiInputKey("Back")
+    }
 
-    override fun swipe(swipeDirection: SwipeDirection, durationMs: Long): Unit = notYet("swipe")
+    override fun pressKey(code: KeyCode) {
+        uiTest.uiInputKey(HarmonyKeyMap.map(code))
+    }
 
-    override fun swipe(elementPoint: Point, direction: SwipeDirection, durationMs: Long): Unit =
-        notYet("swipe")
+    override fun swipe(start: Point, end: Point, durationMs: Long) {
+        val velocity = HarmonySwipeUtils.toVelocity(start, end, durationMs)
+        uiTest.uiInputSwipe(start.x, start.y, end.x, end.y, velocity)
+    }
 
-    override fun scrollVertical(): Unit = notYet("scrollVertical")
+    override fun swipe(swipeDirection: SwipeDirection, durationMs: Long) {
+        val info = deviceInfo()
+        val w = info.widthGrid
+        val h = info.heightGrid
+        val (start, end) = when (swipeDirection) {
+            SwipeDirection.UP -> {
+                // Scroll content upward: finger moves from center (0.5w,0.5h) to (0.5w,0.1h)
+                Point((w * 0.5f).toInt(), (h * 0.5f).toInt()) to
+                    Point((w * 0.5f).toInt(), (h * 0.1f).toInt())
+            }
+            SwipeDirection.DOWN -> {
+                // Scroll content downward: finger moves from (0.5w,0.2h) to (0.5w,0.9h)
+                Point((w * 0.5f).toInt(), (h * 0.2f).toInt()) to
+                    Point((w * 0.5f).toInt(), (h * 0.9f).toInt())
+            }
+            SwipeDirection.RIGHT -> {
+                // Swipe right: finger moves from (0.1w,0.5h) to (0.9w,0.5h)
+                Point((w * 0.1f).toInt(), (h * 0.5f).toInt()) to
+                    Point((w * 0.9f).toInt(), (h * 0.5f).toInt())
+            }
+            SwipeDirection.LEFT -> {
+                // Swipe left: finger moves from (0.9w,0.5h) to (0.1w,0.5h)
+                Point((w * 0.9f).toInt(), (h * 0.5f).toInt()) to
+                    Point((w * 0.1f).toInt(), (h * 0.5f).toInt())
+            }
+        }
+        swipe(start, end, durationMs)
+    }
 
-    override fun inputText(text: String): Unit = notYet("inputText")
+    override fun swipe(elementPoint: Point, direction: SwipeDirection, durationMs: Long) {
+        val info = deviceInfo()
+        val w = info.widthGrid
+        val h = info.heightGrid
+        val end = when (direction) {
+            SwipeDirection.UP -> Point(elementPoint.x, (h * 0.1f).toInt())
+            SwipeDirection.DOWN -> Point(elementPoint.x, (h * 0.9f).toInt())
+            SwipeDirection.RIGHT -> Point((w * 0.9f).toInt(), elementPoint.y)
+            SwipeDirection.LEFT -> Point((w * 0.1f).toInt(), elementPoint.y)
+        }
+        swipe(elementPoint, end, durationMs)
+    }
 
-    override fun eraseText(charactersToErase: Int): Unit = notYet("eraseText")
+    override fun scrollVertical() {
+        swipe(SwipeDirection.UP, 400)
+    }
 
-    override fun pressKey(code: KeyCode): Unit = notYet("pressKey")
+    override fun inputText(text: String) {
+        uiTest.uiInputTextFocused(text)
+    }
 
-    override fun backPress(): Unit = notYet("backPress")
+    override fun eraseText(charactersToErase: Int) {
+        val delKey = HarmonyKeyMap.map(KeyCode.BACKSPACE)
+        repeat(charactersToErase) {
+            uiTest.uiInputKey(delKey)
+        }
+    }
 
-    override fun waitUntilScreenIsStatic(timeoutMs: Long): Boolean = notYet("waitUntilScreenIsStatic")
+    override fun waitUntilScreenIsStatic(timeoutMs: Long): Boolean {
+        return ScreenshotUtils.waitUntilScreenIsStatic(timeoutMs, SCREENSHOT_DIFF_THRESHOLD, this)
+    }
 
     override fun waitForAppToSettle(
         initialHierarchy: ViewHierarchy?,
         appId: String?,
         timeoutMs: Int?,
-    ): ViewHierarchy? = notYet("waitForAppToSettle")
+    ): ViewHierarchy? {
+        return ScreenshotUtils.waitForAppToSettle(initialHierarchy, this, timeoutMs)
+    }
 
     // -------------------------------------------------------------------------
     // Methods deferred to P6 (app management)
@@ -248,5 +312,6 @@ class HarmonyDriver(
 
     companion object {
         private val LOGGER = LoggerFactory.getLogger(HarmonyDriver::class.java)
+        private const val SCREENSHOT_DIFF_THRESHOLD = 0.005
     }
 }

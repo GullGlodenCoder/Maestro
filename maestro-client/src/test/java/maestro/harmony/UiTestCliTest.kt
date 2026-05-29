@@ -133,20 +133,24 @@ class UiTestCliTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun `uiInputText calls shell with inputText x y text`() {
+    fun `uiInputText calls shell with inputText x y single-quoted text`() {
         cli.uiInputText(5, 10, "hello")
-        verify { hdc.shell("uitest uiInput inputText 5 10 hello") }
+        verify { hdc.shell("uitest uiInput inputText 5 10 'hello'") }
     }
 
     /**
-     * Baseline test documenting CURRENT (pre-P5) behaviour for multi-word input:
-     * spaces in [text] are passed through raw, so the shell command contains an unquoted
-     * space. P5 will add escaping and update this test.
+     * P5 I3: multi-word text is now shell-quoted so spaces reach the device intact.
      */
     @Test
-    fun `uiInputText baseline - multi-word text is interpolated raw (P5 will fix escaping)`() {
+    fun `uiInputText multi-word text is single-quoted for shell safety`() {
         cli.uiInputText(5, 10, "hello world")
-        verify { hdc.shell("uitest uiInput inputText 5 10 hello world") }
+        verify { hdc.shell("uitest uiInput inputText 5 10 'hello world'") }
+    }
+
+    @Test
+    fun `uiInputText text with apostrophe is escaped correctly`() {
+        cli.uiInputText(5, 10, "it's")
+        verify { hdc.shell("uitest uiInput inputText 5 10 'it'\\''s'") }
     }
 
     // -------------------------------------------------------------------------
@@ -154,20 +158,24 @@ class UiTestCliTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun `uiInputTextFocused calls shell with text command`() {
+    fun `uiInputTextFocused calls shell with single-quoted text`() {
         cli.uiInputTextFocused("world")
-        verify { hdc.shell("uitest uiInput text world") }
+        verify { hdc.shell("uitest uiInput text 'world'") }
     }
 
     /**
-     * Baseline test documenting CURRENT (pre-P5) behaviour for multi-word input:
-     * spaces in [text] are passed through raw, so the shell command contains an unquoted
-     * space. P5 will add escaping and update this test.
+     * P5 I3: multi-word text is now shell-quoted so spaces reach the device intact.
      */
     @Test
-    fun `uiInputTextFocused baseline - multi-word text is interpolated raw (P5 will fix escaping)`() {
+    fun `uiInputTextFocused multi-word text is single-quoted for shell safety`() {
         cli.uiInputTextFocused("hello world")
-        verify { hdc.shell("uitest uiInput text hello world") }
+        verify { hdc.shell("uitest uiInput text 'hello world'") }
+    }
+
+    @Test
+    fun `uiInputTextFocused text with apostrophe is escaped correctly`() {
+        cli.uiInputTextFocused("it's fine")
+        verify { hdc.shell("uitest uiInput text 'it'\\''s fine'") }
     }
 
     // -------------------------------------------------------------------------
