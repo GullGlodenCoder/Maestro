@@ -37,6 +37,7 @@ import maestro.harmony.HarmonyKeyMap
 import maestro.harmony.HarmonySwipeUtils
 import maestro.harmony.HdcClient
 import maestro.harmony.UiTestCli
+import maestro.harmony.UiTestDaemonClient
 import maestro.harmony.shellQuote
 import maestro.utils.ScreenshotUtils
 import okio.Sink
@@ -74,10 +75,22 @@ class HarmonyDriver(
     private val listTargetsFn: () -> List<Pair<String, Device.DeviceType>> =
         { HdcClient.listTargets() },
     private val appManager: HarmonyAppManager = HarmonyAppManager(hdc),
+    /**
+     * Injectable factory for creating the uitest daemon client.
+     * Defaults to a standard [UiTestDaemonClient] backed by the real HdcClient.
+     * Can be replaced in unit tests to inject a pre-configured fake.
+     */
+    private val daemonFactory: (() -> UiTestDaemonClient)? = null,
 ) : Driver {
 
     private var open = false
     private val hierarchyParser = HarmonyHierarchyParser()
+
+    /**
+     * Lazily-initialised daemon client used by [setOrientation].
+     * Created on first use and torn down in [close].
+     */
+    private var daemon: UiTestDaemonClient? = null
 
     // -------------------------------------------------------------------------
     // Fully implemented methods
@@ -100,7 +113,8 @@ class HarmonyDriver(
     }
 
     override fun close() {
-        // Daemon/port-forward teardown will be added by the phase that introduces the forward.
+        daemon?.close()
+        daemon = null
         open = false
         LOGGER.info("HarmonyDriver closed for device '${hdc.serial}'")
     }
@@ -375,14 +389,51 @@ class HarmonyDriver(
     }
 
     /**
-     * GAP — Screen rotation requires `Driver.setDisplayRotation` from the uitest daemon,
-     * which is a deferred phase. No `hdc shell` CLI equivalent exists.
+     * Rotate the display to [orientation] via the uitest daemon (`Driver.setDisplayRotation`).
+     *
+     * On first call this lazily starts the daemon and performs the `Driver.create` handshake.
+     * Subsequent calls reuse the same connection.
+     *
+     * **Mapping** (matches AndroidDriver and the facts doc):
+     * ```
+     * PORTRAIT      → ROTATION_0   (0)
+     * LANDSCAPE_LEFT  → ROTATION_90  (1)  — 90 ° clockwise
+     * UPSIDE_DOWN   → ROTATION_180 (2)
+     * LANDSCAPE_RIGHT → ROTATION_270 (3)  — 270 ° clockwise
+     * ```
+     *
+     * **Requires the uitest agent on device** (`/data/local/tmp/agent.so`). If the daemon
+     * does not start, [ensureStarted][UiTestDaemonClient.ensureStarted] throws a clear
+     * [IllegalStateException] with setup instructions — that exception propagates here so
+     * callers get an actionable error rather than a silent no-op.
+     *
+     * **Note:** rotation only takes visible effect when the foreground app honours orientation
+     * changes (same caveat as Android per-activity orientation locks). Portrait-locked windows
+     * (e.g. the launcher) will snap back even after a successful API call.
      */
     override fun setOrientation(orientation: DeviceOrientation) {
-        throw UnsupportedOperationException(
-            "HarmonyDriver: setOrientation not supported on HarmonyOS via CLI — " +
-                "requires the uitest daemon (Driver.setDisplayRotation), deferred to a future phase"
-        )
+        LOGGER.info("HarmonyDriver: setOrientation($orientation)")
+
+        // Lazy-init daemon: bring it up and create the Driver session on first use.
+        val d = daemon ?: run {
+            val newDaemon = daemonFactory?.invoke() ?: UiTestDaemonClient(hdc)
+            newDaemon.ensureStarted()
+            newDaemon.create()
+            daemon = newDaemon
+            newDaemon
+        }
+
+        // Disable the auto-rotation lock so the driver can override it.
+        d.setDisplayRotationEnabled(true)
+
+        // Map DeviceOrientation → DisplayRotation int (matches AndroidDriver user_rotation values).
+        val rotation = when (orientation) {
+            DeviceOrientation.PORTRAIT -> 0
+            DeviceOrientation.LANDSCAPE_LEFT -> 1
+            DeviceOrientation.UPSIDE_DOWN -> 2
+            DeviceOrientation.LANDSCAPE_RIGHT -> 3
+        }
+        d.setDisplayRotation(rotation)
     }
 
     /**

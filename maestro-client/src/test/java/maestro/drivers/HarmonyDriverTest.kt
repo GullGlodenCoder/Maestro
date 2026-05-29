@@ -179,10 +179,11 @@ class HarmonyDriverTest {
     /**
      * Every method confirmed as a GAP (no HarmonyOS hdc-shell mechanism) MUST throw
      * [UnsupportedOperationException] — never silently no-op. This test locks that contract
-     * for all nine gap methods: setLocation, setOrientation, setProxy, resetProxy,
-     * setAirplaneMode, isAirplaneModeEnabled, startScreenRecording, addMedia, and
-     * setPermissions with a NON-EMPTY map (a real grant request).
+     * for eight gap methods: setLocation, setProxy, resetProxy, setAirplaneMode,
+     * isAirplaneModeEnabled, startScreenRecording, addMedia, and setPermissions with a
+     * NON-EMPTY map (a real grant request).
      *
+     * Note: setOrientation is NO LONGER a gap (P9) — it is implemented via the uitest daemon.
      * Note: setPermissions with an EMPTY map is a deliberate no-op (see the separate test below).
      */
     @Test
@@ -190,9 +191,6 @@ class HarmonyDriverTest {
         val driver = buildDriverWithMockUiTest()
 
         assertThrows<UnsupportedOperationException> { driver.setLocation(0.0, 0.0) }
-        assertThrows<UnsupportedOperationException> {
-            driver.setOrientation(maestro.device.DeviceOrientation.LANDSCAPE_LEFT)
-        }
         assertThrows<UnsupportedOperationException> { driver.setProxy("localhost", 8080) }
         assertThrows<UnsupportedOperationException> { driver.resetProxy() }
         assertThrows<UnsupportedOperationException> { driver.setAirplaneMode(true) }
