@@ -1,0 +1,18 @@
+{
+    "name": "com.huawei.hmos.calculator",
+    "mainEntry": "phone",
+    "entryModuleName": "phone",
+    "hapModuleInfos": [
+        {
+            "moduleName": "phone",
+            "mainAbility": "com.huawei.hmos.calculator.CalculatorAbility",
+            "moduleType": 1,
+            "abilityInfos": [
+                {
+                    "name": "CalculatorAbility",
+                    "bundleName": "com.huawei.hmos.calculator"
+                }
+            ]
+        }
+    ]
+}
