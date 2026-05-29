@@ -195,5 +195,12 @@ mavenPublishing {
 }
 
 tasks.named<Test>("test") {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        // HarmonyOS L3 tests require a physically connected device + a deployed uitest agent,
+        // so they are opt-in and excluded from the default (and CI) test run.
+        // Run them explicitly with: ./gradlew :maestro-client:test -PincludeHarmonyDevice
+        if (!project.hasProperty("includeHarmonyDevice")) {
+            excludeTags("harmony-device")
+        }
+    }
 }
