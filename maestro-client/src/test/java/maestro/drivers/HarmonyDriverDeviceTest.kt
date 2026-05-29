@@ -151,7 +151,8 @@ class HarmonyDriverDeviceTest {
 
             // Open Settings app via shell
             hdcClient().shell("aa start -b com.huawei.hmos.settings -a com.huawei.hmos.settings.MainAbility")
-            Thread.sleep(3000)
+            // Poll up to 10s for SearchField to appear (replaces flaky fixed sleep)
+            pollForClass(driver, "SearchField", timeoutMs = 10_000)
 
             // Settings should now be visible — SearchField is its unique element
             val settingsHierarchy = driver.contentDescriptor()
@@ -253,7 +254,8 @@ class HarmonyDriverDeviceTest {
 
             // Open Settings
             hdcClient().shell("aa start -b com.huawei.hmos.settings -a com.huawei.hmos.settings.MainAbility")
-            Thread.sleep(3000)
+            // Poll up to 10s for SearchField to appear (replaces flaky fixed sleep)
+            pollForClass(driver, "SearchField", timeoutMs = 10_000)
 
             // Find the SearchField node
             val hierarchy = driver.contentDescriptor()
@@ -356,7 +358,8 @@ class HarmonyDriverDeviceTest {
             Thread.sleep(1500)
 
             driver.launchApp("com.huawei.hmos.calculator", mapOf("testMode" to "ci"))
-            Thread.sleep(5000)
+            // Poll up to 10s for Button nodes to appear (replaces flaky fixed sleep)
+            pollForClass(driver, "Button", timeoutMs = 10_000)
 
             val hierarchy = driver.contentDescriptor()
             val nodes = hierarchy.aggregate()
@@ -549,7 +552,8 @@ class HarmonyDriverDeviceTest {
             hdcClient().shell(
                 "aa start -b com.huawei.hmos.settings -a com.huawei.hmos.settings.MainAbility"
             )
-            Thread.sleep(3000)
+            // Poll up to 10s for SearchField to appear (replaces flaky fixed sleep)
+            pollForClass(driver, "SearchField", timeoutMs = 10_000)
 
             // Find the SearchField bounds → compute center
             val hierarchy = driver.contentDescriptor()
