@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import maestro.device.locale.AndroidLocale
 import maestro.device.locale.DeviceLocale
+import maestro.device.locale.HarmonyLocale
 import maestro.device.locale.IosLocale
 import maestro.device.locale.WebLocale
 
@@ -35,6 +36,7 @@ enum class CPU_ARCHITECTURE(val value: String) {
   JsonSubTypes.Type(DeviceSpec.Android::class, name = "ANDROID"),
   JsonSubTypes.Type(DeviceSpec.Ios::class, name = "IOS"),
   JsonSubTypes.Type(DeviceSpec.Web::class, name = "WEB"),
+  JsonSubTypes.Type(DeviceSpec.Harmony::class, name = "HARMONY"),
 )
 sealed class DeviceSpec {
     abstract val platform: Platform
@@ -101,6 +103,25 @@ sealed class DeviceSpec {
 
         companion object {
             val DEFAULT: Web = Web(model = "chromium", os = "default")
+        }
+    }
+
+    data class Harmony(
+        override val model: String,
+        override val os: String,
+        override val locale: HarmonyLocale = HarmonyLocale.EN_US,
+    ) : DeviceSpec() {
+        init {
+            require(model.isNotBlank()) { "DeviceSpec.Harmony: model cannot be blank" }
+            require(os.isNotBlank()) { "DeviceSpec.Harmony: os cannot be blank" }
+        }
+
+        override val platform = Platform.HARMONY
+        override val osVersion: Int get() = os.removePrefix("harmony-").toIntOrNull() ?: 0
+        override val deviceName: String get() = "Maestro_HARMONY_${model}_${os}"
+
+        companion object {
+            val DEFAULT: Harmony = Harmony(model = "harmony_phone", os = "harmony-5")
         }
     }
 }
