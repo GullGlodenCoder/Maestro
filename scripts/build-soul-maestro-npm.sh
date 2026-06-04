@@ -8,7 +8,7 @@
 #
 # Env:
 #   SKIP_BUILD=1   skip the gradle shadowJar step (reuse existing fat jar)
-#   NPM_VERSION=x  override the package version (default: <cli-version>-harmony.0)
+#   NPM_VERSION=x  override the package version (default: <cli-version>-srn.1)
 #
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -34,7 +34,7 @@ fi
 JAR="$(ls -t maestro-cli/build/libs/maestro-cli-*-all.jar 2>/dev/null | head -1)"
 if [ ! -f "$JAR" ]; then echo "ERROR: fat jar not found (run without SKIP_BUILD)." >&2; exit 1; fi
 CLI_VER="$(basename "$JAR" | sed -E 's/^maestro-cli-(.+)-all\.jar$/\1/')"
-NPM_VERSION="${NPM_VERSION:-${CLI_VER}-harmony.0}"
+NPM_VERSION="${NPM_VERSION:-${CLI_VER}-srn.1}"
 echo "==> fat jar: $JAR"
 echo "    cli version: $CLI_VER   npm version: $NPM_VERSION"
 
