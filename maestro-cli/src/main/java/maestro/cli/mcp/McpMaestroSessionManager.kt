@@ -83,7 +83,11 @@ internal class McpMaestroSessionManager : AutoCloseable {
     private fun createAndroidSession(device: Device.Connected, streamDeviceType: StreamDeviceType): McpMaestroSession {
         val dadb = Dadb.list().find { it.toString() == device.instanceId }
             ?: error("Unable to find device with id ${device.instanceId}")
-        val driver = McpViewerDriver(AndroidDriver(dadb, null, device.instanceId, true), "android")
+        // reinstallDriver=false: install the maestro driver ONCE if missing, then reuse it across
+        // every mcp attach. true (the old value) uninstalled+reinstalled dev.mobile.maestro on EVERY
+        // session attach (~20s + an install dialog on restricted ROMs) — the "driver keeps reinstalling"
+        // bug. A driver/version refresh is still available via `maestro ... --reinstall-driver`.
+        val driver = McpViewerDriver(AndroidDriver(dadb, null, device.instanceId, reinstallDriver = false), "android")
         return McpMaestroSession(
             maestro = Maestro.android(driver),
             platform = "android",
