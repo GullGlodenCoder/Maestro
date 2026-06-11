@@ -15,8 +15,19 @@ import org.junit.jupiter.api.assertThrows
 /**
  * On-device smoke tests for HarmonyDriver (P3 + P5).
  *
- * Tagged `harmony-device` so default CI skips them.
- * Requires device `56T0225315000402` to be connected via USB.
+ * Tagged `harmony-device` so default CI skips them. Requires a HarmonyOS device
+ * connected via hdc.
+ *
+ * ## Serial resolution:
+ * The target serial is resolved once, lazily, in this order:
+ *   1. The `MAESTRO_HARMONY_SERIAL` environment variable (wins if set).
+ *   2. Otherwise, the first device returned by `hdc list targets`.
+ * If neither yields a serial (no device connected), [requireDevice] raises a JUnit
+ * assumption so every test in this class is SKIPPED — not failed.
+ *
+ * Note: when multiple devices are connected, the first-from-`hdc` ordering is not
+ * guaranteed to be the one with the uitest agent deployed. Export
+ * `MAESTRO_HARMONY_SERIAL=<serial>` to pin the device for reliable runs.
  *
  * ALL tests restore the device to the home screen (keyEvent Home) at the end.
  * No user data is modified — tests open apps we control (Settings) and force-stop
@@ -34,7 +45,27 @@ import org.junit.jupiter.api.assertThrows
 @Tag("harmony-device")
 class HarmonyDriverDeviceTest {
 
-    private val DEVICE_SERIAL = "56T0225315000402"
+    companion object {
+        /**
+         * Serial resolution: MAESTRO_HARMONY_SERIAL env var wins; else the first device
+         * from `hdc list targets`; null = no device → all tests SKIP (assumption), not fail.
+         */
+        private val resolvedSerial: String? by lazy {
+            System.getenv("MAESTRO_HARMONY_SERIAL")
+                ?: runCatching { HdcClient.listTargets().firstOrNull()?.first }.getOrNull()
+        }
+
+        @JvmStatic
+        @org.junit.jupiter.api.BeforeAll
+        fun requireDevice() {
+            org.junit.jupiter.api.Assumptions.assumeTrue(
+                resolvedSerial != null,
+                "No HarmonyOS device connected (and MAESTRO_HARMONY_SERIAL unset) — skipping device tests",
+            )
+        }
+    }
+
+    private val DEVICE_SERIAL: String get() = resolvedSerial!!
 
     private fun buildRealDriver(): HarmonyDriver {
         val hdc = HdcClient(DEVICE_SERIAL)
@@ -43,24 +74,39 @@ class HarmonyDriverDeviceTest {
 
     private fun hdcClient() = HdcClient(DEVICE_SERIAL)
 
+    /** Poll [condition] every [intervalMs] until true or [timeoutMs] elapses; returns the final result. */
+    private fun pollUntil(
+        timeoutMs: Long = 8_000,
+        intervalMs: Long = 250,
+        condition: () -> Boolean,
+    ): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (condition()) return true
+            Thread.sleep(intervalMs)
+        }
+        return condition()
+    }
+
+    private fun classes(driver: HarmonyDriver): Set<String> =
+        driver.contentDescriptor().aggregate().mapNotNull { it.attributes["class"] }.toSet()
+
+    private fun searchFieldText(driver: HarmonyDriver): String? =
+        driver.contentDescriptor().aggregate()
+            .firstOrNull { it.attributes["class"] == "SearchField" }
+            ?.attributes?.get("text")
+
     /**
-     * Poll [driver.contentDescriptor()] every 500ms until the given class [className]
-     * appears in the hierarchy OR [timeoutMs] elapses. Returns the final class set.
+     * Poll [driver.contentDescriptor()] until the given class [className] appears in the
+     * hierarchy OR [timeoutMs] elapses. Returns the final class set.
      */
     private fun pollForClass(
         driver: HarmonyDriver,
         className: String,
         timeoutMs: Long = 8_000,
     ): Set<String> {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        var classes: Set<String> = emptySet()
-        while (System.currentTimeMillis() < deadline) {
-            classes = driver.contentDescriptor().aggregate()
-                .mapNotNull { it.attributes["class"] }.toSet()
-            if (classes.contains(className)) return classes
-            Thread.sleep(500)
-        }
-        return classes
+        pollUntil(timeoutMs = timeoutMs) { className in classes(driver) }
+        return classes(driver)
     }
 
     // =========================================================================
@@ -145,10 +191,9 @@ class HarmonyDriverDeviceTest {
         try {
             // Ensure starting from home — no SearchField on home screen
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(1000)
+            pollUntil { "SearchField" !in classes(driver) }
 
-            val homeHierarchy = driver.contentDescriptor()
-            val homeClasses = homeHierarchy.aggregate().mapNotNull { it.attributes["class"] }.toSet()
+            val homeClasses = classes(driver)
             assertThat(homeClasses).doesNotContain("SearchField")
 
             // Open Settings app via shell
@@ -157,18 +202,14 @@ class HarmonyDriverDeviceTest {
             pollForClass(driver, "SearchField", timeoutMs = 10_000)
 
             // Settings should now be visible — SearchField is its unique element
-            val settingsHierarchy = driver.contentDescriptor()
-            val settingsClasses = settingsHierarchy.aggregate()
-                .mapNotNull { it.attributes["class"] }.toSet()
+            val settingsClasses = classes(driver)
             assertThat(settingsClasses).contains("SearchField")
 
             // pressKey HOME — returns to launcher (no SearchField)
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(1200)
+            pollUntil { "SearchField" !in classes(driver) }
 
-            val launcherHierarchy = driver.contentDescriptor()
-            val launcherClasses = launcherHierarchy.aggregate()
-                .mapNotNull { it.attributes["class"] }.toSet()
+            val launcherClasses = classes(driver)
             assertThat(launcherClasses).doesNotContain("SearchField")
 
         } finally {
@@ -192,38 +233,40 @@ class HarmonyDriverDeviceTest {
         val driver = buildRealDriver()
         driver.open()
         try {
-            // Start from home page 1
+            // Local helper: the set of non-blank text strings currently on screen.
+            val textsNow = {
+                driver.contentDescriptor().aggregate()
+                    .mapNotNull { it.attributes["text"]?.takeIf { t -> t.isNotBlank() } }
+                    .toSet()
+            }
+
+            // Start from home page 1 — settle on the launcher (no SearchField)
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(1000)
+            pollUntil { "SearchField" !in classes(driver) }
 
             // First, swipe right to ensure we're on leftmost page
             driver.swipe(SwipeDirection.RIGHT, 600)
-            Thread.sleep(800)
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(800)
+            pollUntil { "SearchField" !in classes(driver) }
 
             // Capture pre-swipe text nodes
-            val preSwiperTexts = driver.contentDescriptor().aggregate()
-                .mapNotNull { it.attributes["text"]?.takeIf { t -> t.isNotBlank() } }
-                .toSet()
+            val preSwipeTexts = textsNow()
 
             // Swipe LEFT — navigates to next launcher page
             driver.swipe(SwipeDirection.LEFT, 600)
-            Thread.sleep(1200)
+            // Poll until the visible texts converge to a different page
+            pollUntil { textsNow() != preSwipeTexts }
 
             // Capture post-swipe text nodes
-            val postSwipeTexts = driver.contentDescriptor().aggregate()
-                .mapNotNull { it.attributes["text"]?.takeIf { t -> t.isNotBlank() } }
-                .toSet()
+            val postSwipeTexts = textsNow()
 
             // The two sets must differ (page changed — different app names visible)
-            assertThat(preSwiperTexts).isNotEqualTo(postSwipeTexts)
+            assertThat(preSwipeTexts).isNotEqualTo(postSwipeTexts)
 
         } finally {
             // Swipe RIGHT to restore the original page
-            driver.swipe(SwipeDirection.RIGHT, 600)
-            Thread.sleep(600)
-            driver.pressKey(KeyCode.HOME)
+            runCatching { driver.swipe(SwipeDirection.RIGHT, 600) }
+            runCatching { driver.pressKey(KeyCode.HOME) }
             driver.close()
         }
     }
@@ -252,7 +295,7 @@ class HarmonyDriverDeviceTest {
         driver.open()
         try {
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(500)
+            pollUntil { "SearchField" !in classes(driver) }
 
             // Open Settings
             hdcClient().shell("aa start -b com.huawei.hmos.settings -a com.huawei.hmos.settings.MainAbility")
@@ -272,37 +315,26 @@ class HarmonyDriverDeviceTest {
             val centerX = (nums[0] + nums[2]) / 2
             val centerY = (nums[1] + nums[3]) / 2
 
-            // Tap to focus the SearchField
+            // Tap to focus the SearchField — wait until the soft keyboard is up
             driver.tap(Point(centerX, centerY))
-            Thread.sleep(800)
+            pollUntil { driver.isKeyboardVisible() }
 
             // Type "hello world" (the space is protected by shell-quoting in UiTestCli.uiInputTextFocused)
             driver.inputText("hello world")
-            Thread.sleep(500)
-
-            // Read back — SearchField must contain "hello world"
-            val afterInput = driver.contentDescriptor()
-            val searchFieldAfterInput = afterInput.aggregate()
-                .firstOrNull { it.attributes["class"] == "SearchField" }
-            assertThat(searchFieldAfterInput).isNotNull()
-            val textAfterInput = searchFieldAfterInput!!.attributes["text"]
+            // Poll until the SearchField text converges to the input, then assert
+            pollUntil { searchFieldText(driver) == "hello world" }
 
             // KEY ASSERTION: the text including the space was preserved intact
-            assertThat(textAfterInput).isEqualTo("hello world")
+            assertThat(searchFieldText(driver)).isEqualTo("hello world")
 
             // Erase 5 characters (sends 5 × keyEvent 2055 / BACKSPACE)
             // "hello world" = 11 chars; erasing 5 → "hello " (6 chars)
             driver.eraseText(5)
-            Thread.sleep(500)
-
-            val afterErase = driver.contentDescriptor()
-            val searchFieldAfterErase = afterErase.aggregate()
-                .firstOrNull { it.attributes["class"] == "SearchField" }
-            assertThat(searchFieldAfterErase).isNotNull()
-            val textAfterErase = searchFieldAfterErase!!.attributes["text"]
+            // Poll until the SearchField text converges to the erased value, then assert
+            pollUntil { searchFieldText(driver) == "hello " }
 
             // KEY ASSERTION: exactly 5 chars erased from the right
-            assertThat(textAfterErase).isEqualTo("hello ")
+            assertThat(searchFieldText(driver)).isEqualTo("hello ")
 
         } finally {
             hdcClient().shell("aa force-stop com.huawei.hmos.settings")
@@ -329,7 +361,7 @@ class HarmonyDriverDeviceTest {
             // Ensure a clean start: force-stop settings, return to home, wait for stability
             hdcClient().shell("aa force-stop com.huawei.hmos.settings")
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(2000)
+            pollUntil { "SearchField" !in classes(driver) }
 
             // Launch settings via HarmonyDriver.launchApp()
             driver.launchApp("com.huawei.hmos.settings", emptyMap())
@@ -364,7 +396,7 @@ class HarmonyDriverDeviceTest {
         driver.open()
         try {
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(1500)
+            pollUntil { "SearchField" !in classes(driver) }
 
             driver.launchApp("com.huawei.hmos.calculator", mapOf("testMode" to "ci"))
             // Poll up to 10s for Button nodes to appear (replaces flaky fixed sleep)
@@ -395,7 +427,7 @@ class HarmonyDriverDeviceTest {
         driver.open()
         try {
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(800)
+            pollUntil { "SearchField" !in classes(driver) }
 
             // clearAppState must not throw
             driver.clearAppState("com.huawei.hmos.settings")
@@ -424,20 +456,24 @@ class HarmonyDriverDeviceTest {
         driver.open()
         try {
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(800)
+            pollUntil { "SearchField" !in classes(driver) }
 
             driver.openLink("https://www.huawei.com", null, false, false)
-            Thread.sleep(4000)
+            // Poll up to 10s for the browser/link handler to come up: non-empty UI
+            // with no Settings SearchField (replaces flaky fixed sleep)
+            pollUntil(timeoutMs = 10_000) {
+                val c = classes(driver)
+                c.isNotEmpty() && "SearchField" !in c
+            }
 
-            val hierarchy = driver.contentDescriptor()
-            val nodes = hierarchy.aggregate()
+            val nodes = driver.contentDescriptor().aggregate()
 
             // Must have some UI nodes (browser opened)
             assertThat(nodes).isNotEmpty()
 
             // Settings SearchField must NOT be visible (different app in foreground)
-            val classes = nodes.mapNotNull { it.attributes["class"] }.toSet()
-            assertThat(classes).doesNotContain("SearchField")
+            val foregroundClasses = nodes.mapNotNull { it.attributes["class"] }.toSet()
+            assertThat(foregroundClasses).doesNotContain("SearchField")
 
         } finally {
             hdcClient().shell("aa force-stop com.huawei.hmos.browser")
@@ -457,7 +493,7 @@ class HarmonyDriverDeviceTest {
         driver.open()
         try {
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(800)
+            pollUntil { "SearchField" !in classes(driver) }
 
             // Launch settings first
             driver.launchApp("com.huawei.hmos.settings", emptyMap())
@@ -466,11 +502,11 @@ class HarmonyDriverDeviceTest {
 
             // stopApp must not throw
             driver.stopApp("com.huawei.hmos.settings")
-            Thread.sleep(1500)
+            // Poll until the Settings SearchField is gone (replaces flaky fixed sleep)
+            pollUntil { "SearchField" !in classes(driver) }
 
             // Settings SearchField should be gone
-            val afterStop = driver.contentDescriptor()
-            val afterClasses = afterStop.aggregate().mapNotNull { it.attributes["class"] }.toSet()
+            val afterClasses = classes(driver)
             assertThat(afterClasses).doesNotContain("SearchField")
 
         } finally {
@@ -555,7 +591,7 @@ class HarmonyDriverDeviceTest {
         try {
             // Start from home
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(1000)
+            pollUntil { "SearchField" !in classes(driver) }
 
             // Launch Settings
             hdcClient().shell(
@@ -578,19 +614,19 @@ class HarmonyDriverDeviceTest {
 
             // Tap the SearchField to focus it — soft keyboard should appear
             driver.tap(Point(centerX, centerY))
-            Thread.sleep(1500)
+            // Poll until the keyboard is up (replaces flaky fixed sleep), then assert
+            pollUntil { driver.isKeyboardVisible() }
 
             // KEY ASSERTION 1: keyboard is visible
-            val keyboardVisibleAfterTap = driver.isKeyboardVisible()
-            assertThat(keyboardVisibleAfterTap).isTrue()
+            assertThat(driver.isKeyboardVisible()).isTrue()
 
             // Dismiss keyboard with Back
             driver.backPress()
-            Thread.sleep(1000)
+            // Poll until the keyboard is gone (replaces flaky fixed sleep), then assert
+            pollUntil { !driver.isKeyboardVisible() }
 
             // KEY ASSERTION 2: keyboard is gone
-            val keyboardVisibleAfterBack = driver.isKeyboardVisible()
-            assertThat(keyboardVisibleAfterBack).isFalse()
+            assertThat(driver.isKeyboardVisible()).isFalse()
 
         } finally {
             hdcClient().shell("aa force-stop com.huawei.hmos.settings")
@@ -642,9 +678,9 @@ class HarmonyDriverDeviceTest {
             }
             throw e
         } finally {
-            hdcClient().shell("aa force-stop com.huawei.hmos.settings")
-            driver.pressKey(KeyCode.HOME)
-            driver.close()
+            runCatching { hdcClient().shell("aa force-stop com.huawei.hmos.settings") }
+            runCatching { driver.pressKey(KeyCode.HOME) }
+            runCatching { driver.close() }
         }
     }
 
@@ -682,30 +718,38 @@ class HarmonyDriverDeviceTest {
         try {
             // Return to home before starting
             driver.pressKey(KeyCode.HOME)
-            Thread.sleep(1000)
+            pollUntil { "SearchField" !in classes(driver) }
 
-            // Launch the system Gallery (rotatable)
+            // Launch the system Gallery (rotatable).
+            // NOTE: the module is `phone_photos`; passing `-m phone` makes `aa start`
+            // silently fail ("ability does not exist", but exit code 0 so it doesn't
+            // throw), leaving a non-rotatable foreground app and racing the assertion.
+            // Omit `-m` so the MainAbility's own module is used.
             hdcClient().shell("aa force-stop com.huawei.hmos.photos")
+            // force-stop has no pollable signal; small settle before relaunch
             Thread.sleep(500)
-            hdcClient().shell("aa start -b com.huawei.hmos.photos -a com.huawei.hmos.photos.MainAbility -m phone")
-            Thread.sleep(3000)
+            hdcClient().shell("aa start -b com.huawei.hmos.photos -a com.huawei.hmos.photos.MainAbility")
+            // Wait for the Gallery UI to render before reading the baseline
+            pollUntil(timeoutMs = 10_000) { classes(driver).isNotEmpty() }
 
             // Baseline: portrait dimensions
             val baseline = driver.deviceInfo()
             println("P9 L3 baseline: W=${baseline.widthPixels} H=${baseline.heightPixels}")
 
-            // setOrientation to LANDSCAPE_LEFT — rotation 1
+            // setOrientation to LANDSCAPE_LEFT — rotation 1.
+            // Rotation takes a moment to apply, so poll for the W×H swap (the old fixed
+            // sleep raced rotation and intermittently asserted before it landed).
             driver.setOrientation(DeviceOrientation.LANDSCAPE_LEFT)
-            Thread.sleep(1500)
+            pollUntil(timeoutMs = 10_000) { driver.deviceInfo().widthPixels > driver.deviceInfo().heightPixels }
 
             // Verify landscape via deviceInfo (width > height in landscape)
             val landscapeInfo = driver.deviceInfo()
             println("P9 L3 after LANDSCAPE_LEFT: W=${landscapeInfo.widthPixels} H=${landscapeInfo.heightPixels}")
             assertThat(landscapeInfo.widthPixels).isGreaterThan(landscapeInfo.heightPixels)
 
-            // setOrientation back to PORTRAIT — rotation 0
+            // setOrientation back to PORTRAIT — rotation 0. Poll for the inverse swap.
             driver.setOrientation(DeviceOrientation.PORTRAIT)
-            Thread.sleep(1500)
+            pollUntil(timeoutMs = 10_000) { driver.deviceInfo().heightPixels > driver.deviceInfo().widthPixels }
 
             // Verify portrait restored (height > width)
             val portraitInfo = driver.deviceInfo()
