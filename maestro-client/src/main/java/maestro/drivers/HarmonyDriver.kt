@@ -88,6 +88,8 @@ class HarmonyDriver(
      * recording — the driver does not call start() separately.
      */
     private val screenRecordingFactory: (Sink) -> ScreenRecording = { out ->
+        // Assumes the daemon on its default port 8012; a custom daemonFactory using a
+        // different port must supply a matching screenRecordingFactory.
         HarmonyScreenRecording(out = out).also { it.start() }
     },
 ) : Driver {

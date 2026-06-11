@@ -74,8 +74,8 @@ internal class TcpCaptureConnection(private val socket: Socket) : CaptureConnect
  * [FrameEncoder.finish] is called only after [Thread.join] in [close] — that is the
  * no-concurrent-access guarantee [JcodecFrameEncoder] requires.
  *
- * The caller must call [start] before use; the daemon must already be running
- * (see HarmonyDriver.startScreenRecording, wired in a later task).
+ * The caller must call [start] (exactly once) before use; the daemon must already be
+ * running (see `HarmonyDriver.startScreenRecording`, which calls `ensureDaemon()` first).
  */
 class HarmonyScreenRecording(
     private val connFactory: CaptureConnectionFactory = CaptureConnectionFactory { host, port ->
@@ -100,6 +100,7 @@ class HarmonyScreenRecording(
      * @throws IOException if the daemon rejects `startCaptureScreen`.
      */
     fun start() {
+        check(connection == null && !started) { "start() may only be called once" }
         val conn = connFactory.connect("127.0.0.1", port)
         connection = conn
         conn.sendLine(captureEnvelope("startCaptureScreen"))
