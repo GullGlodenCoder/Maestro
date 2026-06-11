@@ -62,6 +62,9 @@ class HarmonyCommand : Callable<Int> {
 class SetupAgentCommand : Callable<Int> {
 
     @CommandLine.Mixin
+    var disableANSIMixin: DisableAnsiMixin? = null
+
+    @CommandLine.Mixin
     var showHelpMixin: ShowHelpMixin? = null
 
     @Option(names = ["--device"], description = ["Target device serial (required when multiple devices are connected)"])
