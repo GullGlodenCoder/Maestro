@@ -25,6 +25,9 @@ package maestro.harmony
  *
  * Stateful: carries partial frames between [feed] calls. Mirrors hmdriver2's
  * `_record_worker` buffer logic.
+ *
+ * Assumes frames contain no embedded JPEGs (daemon screen captures carry no EXIF/JFIF
+ * thumbnails), so a bare marker scan is sufficient — same assumption hmdriver2 ships with.
  */
 class JpegFrameSplitter {
 

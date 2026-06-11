@@ -43,10 +43,17 @@ interface FrameEncoder {
  *
  * jcodec 0.2.5: SinkImpl.finish() is safe with zero frames — it logs a warning and
  * closes the stream without throwing, so no frameCount guard is needed.
+ *
+ * Not thread-safe: [encode] and [finish] must not run concurrently. Callers must
+ * establish a happens-before edge (e.g. `Thread.join()`) between the last [encode]
+ * and [finish].
  */
 class JcodecFrameEncoder(fps: Int = 10) : FrameEncoder {
 
     private val outputFile: File = File.createTempFile("maestro-harmony-recording", ".mp4")
+        // Safety net for the construct-then-abandon path (e.g. the capture connection dies
+        // before close() reaches finish()): the caller's delete() still applies on success.
+        .apply { deleteOnExit() }
     private val encoder: AWTSequenceEncoder = AWTSequenceEncoder.createSequenceEncoder(outputFile, fps)
     private var finished = false
     private var frameCount = 0
