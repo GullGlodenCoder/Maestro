@@ -113,10 +113,11 @@ and `/proc/net/tcp` was not readable, so the python connect is the definitive li
 
 ## Task C — Protocol, end-to-end (verbatim transcript)
 
-**Transport:** TCP `127.0.0.1:8012` (via `hdc fport`), **newline-delimited JSON**, one JSON object
-per line. Request envelope = `module` `com.ohos.devicetest.hypiumApiHelper`, `method` `callHypiumApi`,
-`params` = `{api, this, args, message_type:"hypium"}`, plus `request_id`. Responses are a single
-JSON object `{"result": ...}` (or `{"exception": ...}` on error), newline-terminated.
+**Transport:** TCP `127.0.0.1:8012` (via `hdc fport`). **Requests** are newline-terminated JSON,
+one object per line. Request envelope = `module` `com.ohos.devicetest.hypiumApiHelper`, `method` `callHypiumApi`,
+`params` = `{api, this, args, message_type:"hypium"}`, plus `request_id`. **Responses** are a single
+JSON object `{"result": ...}` (or `{"exception": ...}` on error) with **NO trailing newline**
+(re-verified on-device 2026-06-11; read raw bytes until the buffer parses as JSON — `readLine()` hangs).
 Encoding matters: send compact JSON (`separators=(',',':')`, `ensure_ascii=False`) — same as hmdriver2.
 
 Verbatim request/response (newlines added between pairs for readability):
