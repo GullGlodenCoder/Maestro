@@ -20,12 +20,10 @@
 package maestro.harmony
 
 import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import org.slf4j.LoggerFactory
-import java.io.BufferedReader
 import java.io.IOException
-import java.io.InputStreamReader
-import java.io.PrintWriter
 import java.net.Socket
 
 // -----------------------------------------------------------------------
@@ -34,8 +32,24 @@ import java.net.Socket
 
 /** A single bidirectional channel to the uitest daemon. */
 interface DaemonConnection {
+    /**
+     * Send one request as a single line. Requests MUST be `\n`-terminated; the
+     * daemon uses the newline as the request delimiter.
+     */
     fun sendLine(json: String)
-    fun readLine(): String
+
+    /**
+     * Read ONE complete JSON message from the daemon, however the bytes arrive.
+     *
+     * IMPORTANT: the HarmonyOS uitest daemon does NOT newline-terminate its
+     * responses (verified on real devices against uitest agent v1.1.0). A
+     * `callHypiumApi` request returns exactly `{"result":"Driver#0"}` with no
+     * trailing newline. Implementations must therefore frame on "the buffer is
+     * now a complete JSON value", not on a line terminator — blocking on a
+     * newline that never comes is what previously made the daemon look dead.
+     */
+    fun readMessage(): String
+
     fun close()
 }
 
@@ -46,18 +60,47 @@ fun interface DaemonConnectionFactory {
 
 /** Production TCP socket implementation. Internal so [UiTestDaemonClient] can use it directly. */
 internal class TcpDaemonConnection(private val socket: Socket) : DaemonConnection {
-    private val writer = PrintWriter(socket.getOutputStream(), true)
-    private val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+    private val output = socket.getOutputStream()
+    private val input = socket.getInputStream()
 
     override fun sendLine(json: String) {
-        writer.println(json)
+        // Write the request with an explicit "\n" terminator and flush. We avoid
+        // PrintWriter.println here because it emits the platform line separator
+        // ("\r\n" on Windows); the daemon expects exactly one "\n".
+        output.write((json + "\n").toByteArray(Charsets.UTF_8))
+        output.flush()
     }
 
-    override fun readLine(): String = reader.readLine()
-        ?: throw IOException("uitest daemon closed the connection unexpectedly")
+    override fun readMessage(): String {
+        // The daemon does not terminate responses with a newline, so we cannot
+        // use readLine(). Instead accumulate raw chunks until the buffer parses
+        // as a complete JSON value. The socket's soTimeout still bounds a stall
+        // mid-message (SocketTimeoutException propagates, same as before).
+        val buf = ByteArray(READ_BUFFER_SIZE)
+        val acc = StringBuilder()
+        while (true) {
+            val n = input.read(buf)
+            if (n == -1) {
+                if (acc.isEmpty()) throw IOException("uitest daemon closed the connection unexpectedly")
+                return acc.toString()
+            }
+            acc.append(String(buf, 0, n, Charsets.UTF_8))
+            val candidate = acc.toString().trim()
+            if (candidate.isNotEmpty() && isCompleteJson(candidate)) return candidate
+        }
+    }
 
     override fun close() {
         runCatching { socket.close() }
+    }
+
+    private companion object {
+        private const val READ_BUFFER_SIZE = 64 * 1024
+        private val MAPPER: ObjectMapper = jacksonObjectMapper()
+
+        /** True if [text] parses as a complete JSON value. */
+        private fun isCompleteJson(text: String): Boolean =
+            runCatching { MAPPER.readTree(text) }.isSuccess
     }
 }
 
@@ -68,8 +111,9 @@ internal class TcpDaemonConnection(private val socket: Socket) : DaemonConnectio
 /**
  * Kotlin client for the HarmonyOS uitest daemon that listens on TCP port [port].
  *
- * The daemon speaks a newline-delimited JSON protocol (`callHypiumApi` envelope)
- * documented in `docs/superpowers/plans/harmony-daemon-facts.md`.
+ * The daemon speaks a JSON protocol (`callHypiumApi` envelope) documented in
+ * `docs/superpowers/plans/harmony-daemon-facts.md`. Requests are `\n`-terminated,
+ * but responses are NOT newline-terminated — see [DaemonConnection.readMessage].
  *
  * ### Design
  * - All network I/O is channelled through [DaemonConnectionFactory] so the class
@@ -216,7 +260,7 @@ class UiTestDaemonClient(
             put("request_id", requestId)
         }
         conn.sendLine(mapper.writeValueAsString(root))
-        val line = conn.readLine()
+        val line = conn.readMessage()
         val node = mapper.readTree(line)
         if (node.has("exception")) {
             throw IOException("daemon exception: ${node.path("exception").asText()}")
@@ -355,7 +399,7 @@ class UiTestDaemonClient(
         LOGGER.debug("UiTestDaemonClient REQ: $json")
         conn.sendLine(json)
 
-        val responseLine = conn.readLine()
+        val responseLine = conn.readMessage()
         LOGGER.debug("UiTestDaemonClient RESP: $responseLine")
 
         val responseNode = mapper.readTree(responseLine)

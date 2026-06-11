@@ -52,7 +52,7 @@ class HarmonyDriverOrientationTest {
             sent.add(json)
         }
 
-        override fun readLine(): String =
+        override fun readMessage(): String =
             if (responses.isEmpty()) throw IOException("no more queued responses")
             else responses.removeFirst()
 

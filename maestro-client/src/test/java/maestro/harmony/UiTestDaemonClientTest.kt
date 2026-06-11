@@ -2,8 +2,13 @@ package maestro.harmony
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.assertThrows
 import java.io.IOException
+import java.net.ServerSocket
+import java.net.Socket
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
 
 /**
  * L1/L2 unit tests for [UiTestDaemonClient].
@@ -44,7 +49,7 @@ class UiTestDaemonClientTest {
             sent.add(json)
         }
 
-        override fun readLine(): String =
+        override fun readMessage(): String =
             if (responses.isEmpty()) throw IOException("no more responses queued")
             else responses.removeFirst()
 
@@ -314,4 +319,72 @@ class UiTestDaemonClientTest {
 
         assertThat(conn.sent[1]).contains("\"args\":[3]")
     }
+
+    // -----------------------------------------------------------------------
+    // Protocol framing — TcpDaemonConnection reads a complete JSON message even
+    // when the daemon does NOT newline-terminate its response and the bytes
+    // arrive split across multiple reads (regression: real device 56T0225315000402,
+    // uitest agent v1.1.0). Also verifies the request is sent with exactly one '\n'.
+    // -----------------------------------------------------------------------
+
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    fun `TcpDaemonConnection reads unterminated JSON arriving in split chunks`() {
+        ServerSocket(0).use { server ->
+            // Server side: accept one client, read the request line, then write the
+            // response WITHOUT a trailing newline, deliberately split into two chunks.
+            val serverThread = Thread {
+                server.accept().use { peer ->
+                    val input = peer.getInputStream()
+                    val output = peer.getOutputStream()
+
+                    // Read the request until its '\n' terminator.
+                    val requestBytes = ArrayList<Byte>()
+                    while (true) {
+                        val b = input.read()
+                        if (b == -1) break
+                        requestBytes.add(b.toByte())
+                        if (b == '\n'.code) break
+                    }
+                    // Stash what the server received so the test can assert on it.
+                    receivedRequest = String(requestBytes.toByteArray(), StandardCharsets.UTF_8)
+
+                    // Write the response WITHOUT a newline, in two split chunks.
+                    output.write("""{"result":"Dri""".toByteArray(StandardCharsets.UTF_8))
+                    output.flush()
+                    Thread.sleep(50)
+                    output.write("""ver#0"}""".toByteArray(StandardCharsets.UTF_8))
+                    output.flush()
+
+                    // Keep the connection open briefly so the client reads before EOF.
+                    Thread.sleep(200)
+                }
+            }
+            serverThread.isDaemon = true
+            serverThread.start()
+
+            val socket = Socket("127.0.0.1", server.localPort).also { it.soTimeout = 5_000 }
+            val conn = TcpDaemonConnection(socket)
+            try {
+                conn.sendLine("""{"module":"x","method":"callHypiumApi"}""")
+                val message = conn.readMessage()
+
+                // The full JSON message is returned despite no terminating newline.
+                assertThat(message).isEqualTo("""{"result":"Driver#0"}""")
+            } finally {
+                conn.close()
+            }
+            serverThread.join(2_000)
+
+            // The request reached the server with exactly one trailing '\n'.
+            val req = receivedRequest
+            assertThat(req).isNotNull()
+            assertThat(req!!.endsWith("\n")).isTrue()
+            assertThat(req.count { it == '\n' }).isEqualTo(1)
+        }
+    }
+
+    /** Captures the raw request bytes the server side received (set on the server thread). */
+    @Volatile
+    private var receivedRequest: String? = null
 }
