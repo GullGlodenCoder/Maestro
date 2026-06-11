@@ -63,8 +63,8 @@ appId: com.example.myapp
 
 ## Supported capabilities
 
-28 of 40 `Driver` interface methods are implemented, 4 are matched no-ops (same as
-Android), and 8 are currently gaps. See the full matrix:
+29 of 40 `Driver` interface methods are implemented, 4 are matched no-ops (same as
+Android), and 7 are currently gaps. See the full matrix:
 
 [docs/superpowers/plans/harmony-capability-matrix.md](superpowers/plans/harmony-capability-matrix.md)
 
@@ -81,6 +81,26 @@ Android), and 8 are currently gaps. See the full matrix:
 | Open URL / deeplink | `openLink` |
 | Keyboard detection | `isKeyboardVisible` / `hideKeyboard` |
 | Screen orientation | `setOrientation` (see below) |
+| Screen recording | `maestro record --local` (requires uitest agent) |
+
+## Deploying the uitest agent
+
+`setOrientation` and screen recording (`maestro record`) talk to the HarmonyOS uitest daemon
+(TCP port 8012), which requires a native agent at `/data/local/tmp/agent.so`. Deploy it with:
+
+```sh
+maestro harmony setup-agent          # interactive consent prompt
+maestro harmony setup-agent --yes    # CI / non-interactive
+```
+
+The command downloads the [hmdriver2](https://github.com/codematrixer/hmdriver2) wheel from
+PyPI **on your machine**, extracts the newest `uitest_agent_v*.so`, pushes it to the device,
+restarts the daemon, and verifies port 8012. It is idempotent — re-running skips the push
+when the device agent is already byte-identical (sha256).
+
+**Maestro does not vendor or bundle the agent binary** (it derives from the HarmonyOS uitest
+SDK and cannot ship in the Apache-2.0 tree). Alternative: DevEco Studio deploys the agent
+automatically whenever you run a UI test from the IDE.
 
 ## Screen orientation
 
@@ -88,21 +108,13 @@ Android), and 8 are currently gaps. See the full matrix:
 `Driver.setDisplayRotation`). It works when the device has the uitest agent deployed at
 `/data/local/tmp/agent.so`.
 
-**DevEco Studio deploys the agent automatically** whenever you run a UI test from the IDE.
-If you are running Maestro on a device that has never had a DevEco UI test run (e.g. a CI
-device with only `hdc` tooling), you will need to deploy the agent manually — see the
-[hmdriver2 project](https://github.com/codematrixer/hmdriver2) for an MIT-licensed example.
-
-**Maestro does not vendor or download the agent binary** (the `.so` is derived from the
-HarmonyOS uitest SDK and cannot be shipped in the Apache-2.0 Maestro tree without legal
-sign-off from Huawei).
-
 If the agent is absent and the daemon cannot start, `setOrientation` raises an
 `IllegalStateException` with an actionable message:
 
 ```
 HarmonyOS uitest daemon did not start on port 8012 — the device needs the uitest agent
-deployed (DevEco pushes it automatically; or deploy via hmdriver2). See docs/harmonyos.md.
+deployed. Run `maestro harmony setup-agent` to deploy it (or run a DevEco UI test once).
+See docs/harmonyos.md.
 ```
 
 **Orientation mapping:**
@@ -130,10 +142,42 @@ implemented. They throw `UnsupportedOperationException` at runtime:
 | `setLocation` | No `hdc shell` GNSS-injection verb |
 | `setAirplaneMode` / `isAirplaneModeEnabled` | Connectivity CLI not accessible |
 | `setProxy` / `resetProxy` | No `settings put global http_proxy` on HarmonyOS |
-| `startScreenRecording` | `uitest screenCap` produces stills only; no video recording |
 
 These will be addressed in a future phase once a daemon/privileged-agent approach is
 available.
+
+## Screen recording and `maestro record`
+
+`startScreenRecording` streams JPEG frames from the uitest daemon
+(`Captures.startCaptureScreen`) and encodes them to H.264/mp4 on the host (~10 fps).
+It requires the uitest agent (see "Deploying the uitest agent").
+
+```sh
+maestro --platform HarmonyOS record --local flow.yaml output.mp4
+```
+
+Use `--local`: the default remote renderer uploads frames to mobile.dev, which has no
+HarmonyOS support.
+
+## Maestro Cloud
+
+`maestro cloud` is **not supported** for HarmonyOS — the mobile.dev device pool has no
+HarmonyOS devices. Run flows locally (or on your own CI with a connected device) instead.
+
+## e2e tests and CI
+
+HarmonyOS e2e requires a real device connected via `hdc` — GitHub-hosted runners cannot
+provide one, so there is no hosted CI job. The single entry point is:
+
+```sh
+e2e/run_harmony_e2e.sh                  # build CLI + run e2e flows
+e2e/run_harmony_e2e.sh --device-tests   # also run :maestro-client:harmonyDeviceTest
+```
+
+When multiple devices are connected, set `MAESTRO_HARMONY_SERIAL=<serial>` to pick the
+target. To wire this into CI, register a self-hosted runner (GitLab or GHA) on a machine
+with the device attached and have the job call this script. On-device driver tests alone:
+`./gradlew :maestro-client:harmonyDeviceTest` (skips gracefully when no device is connected).
 
 ## Device selection
 
@@ -151,3 +195,4 @@ maestro --platform HarmonyOS --device 56T0225315000402 test flow.yaml
 | `UnsupportedOperationException: setPermissions` | Your flow uses a non-empty `permissions` map — replace with `permissions: {}` to skip the grant step (HarmonyOS has no shell grant mechanism) |
 | `uitest dumpLayout` returns empty JSON | Ensure the app is fully loaded; add a `- wait: 2000` before `assertVisible` |
 | App not found (`aa start` fails) | Confirm the bundle name with `hdc shell bm dump -a` |
+| `setOrientation` / `record` fails with "uitest daemon did not start" | Run `maestro harmony setup-agent` to deploy the agent |
