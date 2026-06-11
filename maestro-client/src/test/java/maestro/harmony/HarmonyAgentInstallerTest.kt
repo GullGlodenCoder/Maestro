@@ -102,4 +102,84 @@ class HarmonyAgentInstallerTest {
             "a253ff09c5a8678e1fd1962b2c329245e139e45f9cc6ced4e5d7ad42c4108fc0"
         )
     }
+
+    // -------------------------------------------------------------------------
+    // A4: Installer orchestration
+    // -------------------------------------------------------------------------
+
+    private class RecordingRunner(
+        private val responses: Map<String, ProcessResult> = emptyMap(),
+    ) : ProcessRunner {
+        val commands = mutableListOf<List<String>>()
+        override fun run(command: List<String>): ProcessResult {
+            commands.add(command)
+            val key = responses.keys.firstOrNull { command.joinToString(" ").contains(it) }
+            return key?.let { responses[it] } ?: ProcessResult(0, "", "")
+        }
+    }
+
+    @Test
+    fun `isUpToDate true when device sha matches`() {
+        val sha = "a253ff09c5a8678e1fd1962b2c329245e139e45f9cc6ced4e5d7ad42c4108fc0"
+        val runner = RecordingRunner(mapOf("sha256sum" to ProcessResult(0, "$sha  /data/local/tmp/agent.so\n", "")))
+        val installer = HarmonyAgentInstaller(HdcClient("SERIAL", runner = runner))
+        val artifact = AgentArtifact("a", "NEW".toByteArray(), sha)
+        assertThat(installer.isUpToDate(artifact)).isTrue()
+    }
+
+    @Test
+    fun `isUpToDate false when agent missing on device`() {
+        val runner = RecordingRunner(mapOf("sha256sum" to ProcessResult(1, "", "No such file or directory")))
+        val installer = HarmonyAgentInstaller(HdcClient("SERIAL", runner = runner))
+        val artifact = AgentArtifact("a", "NEW".toByteArray(), "abc")
+        assertThat(installer.isUpToDate(artifact)).isFalse()
+    }
+
+    @Test
+    fun `push sends file and chmods it`(@TempDir tmp: File) {
+        val runner = RecordingRunner()
+        val installer = HarmonyAgentInstaller(HdcClient("SERIAL", runner = runner), tempDir = tmp)
+        installer.push(AgentArtifact("hmdriver2/assets/uitest_agent_v1.1.0.so", "NEW".toByteArray(), "abc"))
+        val joined = runner.commands.map { it.joinToString(" ") }
+        assertThat(joined.any { it.contains("file send") && it.endsWith("/data/local/tmp/agent.so") }).isTrue()
+        assertThat(joined.any { it.contains("shell") && it.contains("chmod 755 /data/local/tmp/agent.so") }).isTrue()
+    }
+
+    @Test
+    fun `restartDaemonAndVerify kills stale daemon then runs verifier`() {
+        val runner = RecordingRunner()
+        var verified = false
+        val installer = HarmonyAgentInstaller(
+            HdcClient("SERIAL", runner = runner),
+            daemonVerifier = { verified = true },
+        )
+        installer.restartDaemonAndVerify()
+        assertThat(runner.commands.map { it.joinToString(" ") }.any { it.contains("pkill") && it.contains("uitest") }).isTrue()
+        assertThat(verified).isTrue()
+    }
+
+    @Test
+    fun `fetchAgent downloads wheel via pypi metadata and extracts agent`(@TempDir tmp: File) {
+        val wheelBytes = run {
+            val out = java.io.ByteArrayOutputStream()
+            ZipOutputStream(out).use { zip ->
+                zip.putNextEntry(ZipEntry("hmdriver2/assets/uitest_agent_v1.1.0.so")); zip.write("NEW".toByteArray()); zip.closeEntry()
+            }
+            out.toByteArray()
+        }
+        val pypiJson = """{"info":{"version":"1.4.4"},"urls":[{"packagetype":"bdist_wheel","filename":"h.whl","url":"https://files/h.whl"}]}"""
+        val downloads = mutableListOf<String>()
+        val installer = HarmonyAgentInstaller(
+            HdcClient("SERIAL", runner = RecordingRunner()),
+            downloader = { url ->
+                downloads.add(url)
+                if (url.endsWith("/json")) pypiJson.toByteArray() else wheelBytes
+            },
+            tempDir = tmp,
+        )
+        val artifact = installer.fetchAgent()
+        assertThat(downloads).containsExactly("https://pypi.org/pypi/hmdriver2/json", "https://files/h.whl").inOrder()
+        assertThat(artifact.assetName).isEqualTo("hmdriver2/assets/uitest_agent_v1.1.0.so")
+        assertThat(artifact.bytes.toString(Charsets.UTF_8)).isEqualTo("NEW")
+    }
 }

@@ -35,14 +35,93 @@ import java.util.zip.ZipFile
  * (a proprietary artifact). Instead, this class performs a **user-initiated fetch**: it
  * downloads the `hmdriver2` Python wheel from PyPI on the user's machine, extracts the
  * versioned agent asset bundled inside, and pushes it to the device via `hdc file send`.
+ *
+ * ### Typical call sequence (performed by the `maestro harmony setup-agent` CLI command)
+ * 1. [fetchAgent]              — download wheel from PyPI, extract newest `uitest_agent_v*.so`
+ * 2. [isUpToDate]              — compare SHA-256 with the copy already on device (skip if equal)
+ * 3. [push]                    — write bytes to device, chmod 755
+ * 4. [restartDaemonAndVerify]  — kill any stale in-memory daemon, start fresh, confirm port 8012
  */
-class HarmonyAgentInstaller {
+class HarmonyAgentInstaller(
+    private val hdc: HdcClient,
+    private val downloader: Downloader = HttpDownloader,
+    private val pypiMetadataUrl: String = PYPI_METADATA_URL,
+    private val tempDir: File = File(System.getProperty("java.io.tmpdir")),
+    /** Brings the daemon up and verifies port 8012. Seam for tests. */
+    private val daemonVerifier: () -> Unit = {
+        UiTestDaemonClient(hdc).let { daemon ->
+            try { daemon.ensureStarted() } finally { daemon.close() }
+        }
+    },
+) {
+
+    /**
+     * Download the hmdriver2 wheel from PyPI and extract the newest agent.
+     *
+     * Fetches the JSON metadata from [pypiMetadataUrl], resolves the wheel URL,
+     * downloads the wheel into a temp file, and returns the extracted [AgentArtifact].
+     * The temp file is deleted before this method returns.
+     */
+    fun fetchAgent(): AgentArtifact {
+        val wheelUrl = parseWheelUrl(downloader.download(pypiMetadataUrl).toString(Charsets.UTF_8))
+        val wheelFile = File.createTempFile("hmdriver2", ".whl", tempDir)
+        try {
+            wheelFile.writeBytes(downloader.download(wheelUrl))
+            return extractAgent(wheelFile)
+        } finally {
+            wheelFile.delete()
+        }
+    }
+
+    /**
+     * Returns `true` iff the device already has a byte-identical agent (SHA-256 match).
+     *
+     * Runs `sha256sum /data/local/tmp/agent.so` on the device via [HdcClient.shell].
+     * Returns `false` if the file is missing, the exit code is non-zero, or any
+     * other error occurs.
+     */
+    fun isUpToDate(artifact: AgentArtifact): Boolean = runCatching {
+        hdc.shell("sha256sum $REMOTE_AGENT_PATH").trim().split(Regex("\\s+")).first() == artifact.sha256
+    }.getOrDefault(false)
+
+    /**
+     * Push [artifact] bytes to [REMOTE_AGENT_PATH] on the device and make it executable.
+     *
+     * Writes the bytes to a local temp file, transfers it with `hdc file send`, then
+     * runs `chmod 755` on the remote path. The local temp file is deleted afterwards.
+     */
+    fun push(artifact: AgentArtifact) {
+        val local = File.createTempFile("agent", ".so", tempDir)
+        try {
+            local.writeBytes(artifact.bytes)
+            hdc.fileSend(local, REMOTE_AGENT_PATH)
+            hdc.shell("chmod 755 $REMOTE_AGENT_PATH")
+        } finally {
+            local.delete()
+        }
+    }
+
+    /**
+     * Kill any stale uitest daemon (which may hold the OLD agent in memory via `dlopen`),
+     * then start a fresh daemon and verify that port 8012 responds to `Driver.create`.
+     *
+     * `pkill -f uitest` is best-effort — if no daemon is running the non-zero exit code
+     * from `pkill` is silently ignored.
+     */
+    fun restartDaemonAndVerify() {
+        runCatching { hdc.shell("pkill -f uitest") }   // best-effort: no daemon running is fine
+        daemonVerifier()
+    }
 
     companion object {
+        /** Remote path where the agent binary must reside for `uitest start-daemon` to work. */
+        const val REMOTE_AGENT_PATH = "/data/local/tmp/agent.so"
+
+        /** PyPI JSON API endpoint for the `hmdriver2` package. */
+        const val PYPI_METADATA_URL = "https://pypi.org/pypi/hmdriver2/json"
+
         private val AGENT_ENTRY_REGEX =
             Regex("""hmdriver2/assets/uitest_agent_v([0-9]+(?:\.[0-9]+)*)\.so""")
-
-        private val MAPPER = jacksonObjectMapper()
 
         private val VERSION_COMPARATOR = Comparator<List<Int>> { a, b ->
             for (i in 0 until maxOf(a.size, b.size)) {
@@ -51,6 +130,8 @@ class HarmonyAgentInstaller {
             }
             0
         }
+
+        private val MAPPER = jacksonObjectMapper()
 
         /**
          * Pick the highest-versioned agent asset entry from wheel [entryNames], or `null`
@@ -118,3 +199,28 @@ class HarmonyAgentInstaller {
  * data carrier (we never compare two [AgentArtifact] instances by value in production).
  */
 data class AgentArtifact(val assetName: String, val bytes: ByteArray, val sha256: String)
+
+/** Downloads a URL's raw bytes. Seam for tests. */
+fun interface Downloader {
+    fun download(url: String): ByteArray
+}
+
+/**
+ * Production [Downloader] backed by `java.net.http.HttpClient` with redirect support
+ * (PyPI JSON endpoint redirects to `files.pythonhosted.org`).
+ */
+object HttpDownloader : Downloader {
+    private val client: java.net.http.HttpClient = java.net.http.HttpClient.newBuilder()
+        .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
+        .connectTimeout(java.time.Duration.ofSeconds(30))
+        .build()
+
+    override fun download(url: String): ByteArray {
+        val request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).GET().build()
+        val response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
+        if (response.statusCode() !in 200..299) {
+            throw IOException("GET $url failed: HTTP ${response.statusCode()}")
+        }
+        return response.body()
+    }
+}
