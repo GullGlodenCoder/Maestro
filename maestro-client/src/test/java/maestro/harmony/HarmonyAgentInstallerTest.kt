@@ -1,0 +1,56 @@
+/*
+ *
+ *  Copyright (c) 2022 mobile.dev inc.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ *
+ *
+ */
+
+package maestro.harmony
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.jupiter.api.Test
+
+class HarmonyAgentInstallerTest {
+
+    // -------------------------------------------------------------------------
+    // A1: Agent asset version selection
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `pickLatestAgentAsset picks highest version`() {
+        val names = listOf(
+            "hmdriver2/assets/uitest_agent_v1.0.7.so",
+            "hmdriver2/assets/uitest_agent_v1.1.0.so",
+            "hmdriver2/driver.py",
+        )
+        assertThat(HarmonyAgentInstaller.pickLatestAgentAsset(names))
+            .isEqualTo("hmdriver2/assets/uitest_agent_v1.1.0.so")
+    }
+
+    @Test
+    fun `pickLatestAgentAsset returns null when no agent present`() {
+        assertThat(HarmonyAgentInstaller.pickLatestAgentAsset(listOf("hmdriver2/driver.py"))).isNull()
+    }
+
+    @Test
+    fun `pickLatestAgentAsset compares numerically not lexically`() {
+        val names = listOf(
+            "hmdriver2/assets/uitest_agent_v1.2.so",
+            "hmdriver2/assets/uitest_agent_v1.10.so",
+        )
+        assertThat(HarmonyAgentInstaller.pickLatestAgentAsset(names))
+            .isEqualTo("hmdriver2/assets/uitest_agent_v1.10.so")
+    }
+}
