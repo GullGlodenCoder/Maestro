@@ -193,8 +193,8 @@ class UiTestDaemonClient(
 
         throw IllegalStateException(
             "HarmonyOS uitest daemon did not start on port $port — the device needs the uitest " +
-                "agent deployed (DevEco pushes it automatically; or deploy via hmdriver2). " +
-                "See docs/harmonyos.md. Last error: ${lastError?.message}"
+                "agent deployed. Run `maestro harmony setup-agent` to deploy it (or run a DevEco " +
+                "UI test once). See docs/harmonyos.md. Last error: ${lastError?.message}"
         )
     }
 
