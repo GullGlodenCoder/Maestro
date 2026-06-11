@@ -2,6 +2,7 @@ package maestro.drivers
 
 import com.google.common.truth.Truth.assertThat
 import io.mockk.mockk
+import maestro.ScreenRecording
 import maestro.device.Device
 import maestro.device.DeviceOrientation
 import maestro.harmony.DaemonConnection
@@ -9,6 +10,8 @@ import maestro.harmony.DaemonConnectionFactory
 import maestro.harmony.HdcClient
 import maestro.harmony.ProcessResult
 import maestro.harmony.UiTestDaemonClient
+import okio.Buffer
+import okio.Sink
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.io.IOException
@@ -291,5 +294,90 @@ class HarmonyDriverOrientationTest {
         assertThat(ex).isNotInstanceOf(UnsupportedOperationException::class.java)
         assertThat(ex.message).contains("uitest daemon did not start")
         assertThat(ex.message).contains("docs/harmonyos.md")
+    }
+
+    // -----------------------------------------------------------------------
+    // startScreenRecording — brings up the daemon and delegates to the factory
+    // -----------------------------------------------------------------------
+
+    /** A no-op [ScreenRecording] for tests; records whether it was closed. */
+    private class NoopRecording : ScreenRecording {
+        var closed = false
+        override fun close() {
+            closed = true
+        }
+    }
+
+    @Test
+    fun `startScreenRecording brings up the daemon and returns the factory recording`() {
+        val conn = RecordingConnection().queue(
+            """{"result":"Driver#0"}""",   // create probe (ensureStarted)
+        )
+        var daemonFactoryInvocations = 0
+        val daemonClient = buildDaemonClient(conn)
+        val recording = NoopRecording()
+        var recordingFactoryInvocations = 0
+        var lastSink: Sink? = null
+
+        val driver = HarmonyDriver(
+            hdc = fakeHdc(),
+            uiTest = mockk(relaxed = true),
+            listTargetsFn = { listOf(SERIAL to Device.DeviceType.REAL) },
+            daemonFactory = {
+                daemonFactoryInvocations++
+                daemonClient
+            },
+            screenRecordingFactory = { out ->
+                recordingFactoryInvocations++
+                lastSink = out
+                recording
+            },
+        )
+        driver.open()
+
+        val sink = Buffer()
+        val returned = driver.startScreenRecording(sink)
+
+        // The daemon was brought up (factory invoked) and the create handshake ran.
+        assertThat(daemonFactoryInvocations).isEqualTo(1)
+        assertThat(conn.sent.count { it.contains("\"Driver.create\"") }).isEqualTo(1)
+        // The screen-recording factory was invoked with the caller's sink and its result returned.
+        assertThat(recordingFactoryInvocations).isEqualTo(1)
+        assertThat(lastSink).isSameInstanceAs(sink)
+        assertThat(returned).isSameInstanceAs(recording)
+    }
+
+    @Test
+    fun `startScreenRecording reuses the daemon but invokes the recording factory each time`() {
+        val conn = RecordingConnection().queue(
+            """{"result":"Driver#0"}""",   // create probe (only once)
+        )
+        var daemonFactoryInvocations = 0
+        val daemonClient = buildDaemonClient(conn)
+        var recordingFactoryInvocations = 0
+
+        val driver = HarmonyDriver(
+            hdc = fakeHdc(),
+            uiTest = mockk(relaxed = true),
+            listTargetsFn = { listOf(SERIAL to Device.DeviceType.REAL) },
+            daemonFactory = {
+                daemonFactoryInvocations++
+                daemonClient
+            },
+            screenRecordingFactory = {
+                recordingFactoryInvocations++
+                NoopRecording()
+            },
+        )
+        driver.open()
+
+        driver.startScreenRecording(Buffer())
+        driver.startScreenRecording(Buffer())
+
+        // Daemon brought up exactly once (reused on the second call) …
+        assertThat(daemonFactoryInvocations).isEqualTo(1)
+        assertThat(conn.sent.count { it.contains("\"Driver.create\"") }).isEqualTo(1)
+        // … but the recording factory runs for every invocation.
+        assertThat(recordingFactoryInvocations).isEqualTo(2)
     }
 }

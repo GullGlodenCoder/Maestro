@@ -34,6 +34,7 @@ import maestro.device.Platform
 import maestro.harmony.HarmonyAppManager
 import maestro.harmony.HarmonyHierarchyParser
 import maestro.harmony.HarmonyKeyMap
+import maestro.harmony.HarmonyScreenRecording
 import maestro.harmony.HarmonySwipeUtils
 import maestro.harmony.HdcClient
 import maestro.harmony.UiTestCli
@@ -57,9 +58,9 @@ import java.io.File
  *  - App lifecycle: [launchApp], [stopApp], [killApp], [clearAppState], [openLink]
  *  - No-ops (matched to Android): [clearKeychain], [isUnicodeInputSupported]
  *
- * 9 system capabilities are GAPs that throw [UnsupportedOperationException]:
- *  setPermissions (non-empty map), addMedia, setLocation, setOrientation,
- *  setProxy, resetProxy, setAirplaneMode, isAirplaneModeEnabled, startScreenRecording.
+ * 7 system capabilities are GAPs that throw [UnsupportedOperationException]:
+ *  setPermissions (non-empty map), addMedia, setLocation,
+ *  setProxy, resetProxy, setAirplaneMode, isAirplaneModeEnabled.
  *  See docs/superpowers/plans/harmony-capability-matrix.md for the full matrix.
  *
  * All shell arguments passed to `hdc shell` are quoted via [shellQuote] to prevent
@@ -81,6 +82,14 @@ class HarmonyDriver(
      * Can be replaced in unit tests to inject a pre-configured fake.
      */
     private val daemonFactory: (() -> UiTestDaemonClient)? = null,
+    /**
+     * Factory for screen recordings. Seam for tests; the production default streams from
+     * the uitest daemon capture API and encodes via jcodec. The factory OWNS starting the
+     * recording — the driver does not call start() separately.
+     */
+    private val screenRecordingFactory: (Sink) -> ScreenRecording = { out ->
+        HarmonyScreenRecording(out = out).also { it.start() }
+    },
 ) : Driver {
 
     private var open = false
@@ -415,13 +424,7 @@ class HarmonyDriver(
         LOGGER.info("HarmonyDriver: setOrientation($orientation)")
 
         // Lazy-init daemon: bring it up and create the Driver session on first use.
-        val d = daemon ?: run {
-            val newDaemon = daemonFactory?.invoke() ?: UiTestDaemonClient(hdc)
-            newDaemon.ensureStarted()
-            newDaemon.create()
-            daemon = newDaemon
-            newDaemon
-        }
+        val d = ensureDaemon()
 
         // Disable the auto-rotation lock so the driver can override it.
         d.setDisplayRotationEnabled(true)
@@ -479,14 +482,14 @@ class HarmonyDriver(
     }
 
     /**
-     * GAP — `uitest screenCap` produces still images only; no video/screen-recording
-     * CLI exists on HarmonyOS. Confirmed against P0 device facts.
+     * Screen recording via the uitest daemon capture stream (`Captures.startCaptureScreen`).
+     * Requires the device-deployed uitest agent — same precondition as [setOrientation];
+     * run `maestro harmony setup-agent` to deploy it.
      */
     override fun startScreenRecording(out: Sink): ScreenRecording {
-        throw UnsupportedOperationException(
-            "HarmonyDriver: startScreenRecording not supported on HarmonyOS — " +
-                "no platform CLI mechanism (see capability matrix)"
-        )
+        LOGGER.info("HarmonyDriver: startScreenRecording")
+        ensureDaemon()
+        return screenRecordingFactory(out)
     }
 
     /**
@@ -509,6 +512,16 @@ class HarmonyDriver(
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
+
+    /** Bring up the uitest daemon (lazily, once) — throws an actionable error when agent.so is absent. */
+    private fun ensureDaemon(): UiTestDaemonClient {
+        daemon?.let { return it }
+        val newDaemon = daemonFactory?.invoke() ?: UiTestDaemonClient(hdc)
+        newDaemon.ensureStarted()
+        newDaemon.create()
+        daemon = newDaemon
+        return newDaemon
+    }
 
     /**
      * Recursively remove any subtree rooted at a HarmonyOS IME/keyboard window.

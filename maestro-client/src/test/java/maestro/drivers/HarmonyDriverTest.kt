@@ -179,11 +179,12 @@ class HarmonyDriverTest {
     /**
      * Every method confirmed as a GAP (no HarmonyOS hdc-shell mechanism) MUST throw
      * [UnsupportedOperationException] — never silently no-op. This test locks that contract
-     * for eight gap methods: setLocation, setProxy, resetProxy, setAirplaneMode,
-     * isAirplaneModeEnabled, startScreenRecording, addMedia, and setPermissions with a
-     * NON-EMPTY map (a real grant request).
+     * for seven gap methods: setLocation, setProxy, resetProxy, setAirplaneMode,
+     * isAirplaneModeEnabled, addMedia, and setPermissions with a NON-EMPTY map
+     * (a real grant request).
      *
      * Note: setOrientation is NO LONGER a gap (P9) — it is implemented via the uitest daemon.
+     * Note: startScreenRecording is NO LONGER a gap — it is implemented via the daemon capture stream.
      * Note: setPermissions with an EMPTY map is a deliberate no-op (see the separate test below).
      */
     @Test
@@ -195,9 +196,6 @@ class HarmonyDriverTest {
         assertThrows<UnsupportedOperationException> { driver.resetProxy() }
         assertThrows<UnsupportedOperationException> { driver.setAirplaneMode(true) }
         assertThrows<UnsupportedOperationException> { driver.isAirplaneModeEnabled() }
-        assertThrows<UnsupportedOperationException> {
-            driver.startScreenRecording(okio.Buffer())
-        }
         // setPermissions with a NON-EMPTY map (real grant request) must throw
         assertThrows<UnsupportedOperationException> {
             driver.setPermissions("com.example", mapOf("ohos.permission.CAMERA" to "allow"))
