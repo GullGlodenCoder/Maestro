@@ -21,6 +21,10 @@ package maestro.harmony
 
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class HarmonyAgentInstallerTest {
 
@@ -76,5 +80,26 @@ class HarmonyAgentInstallerTest {
         org.junit.jupiter.api.assertThrows<java.io.IOException> {
             HarmonyAgentInstaller.parseWheelUrl(json)
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // A3: Wheel (zip) entry listing + extraction
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `extractAgent lists entries and extracts the latest agent bytes`(@TempDir tmp: File) {
+        val wheel = File(tmp, "fake.whl")
+        ZipOutputStream(wheel.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("hmdriver2/driver.py")); zip.write("py".toByteArray()); zip.closeEntry()
+            zip.putNextEntry(ZipEntry("hmdriver2/assets/uitest_agent_v1.0.7.so")); zip.write("OLD".toByteArray()); zip.closeEntry()
+            zip.putNextEntry(ZipEntry("hmdriver2/assets/uitest_agent_v1.1.0.so")); zip.write("NEW".toByteArray()); zip.closeEntry()
+        }
+        val agent = HarmonyAgentInstaller.extractAgent(wheel)
+        assertThat(agent.assetName).isEqualTo("hmdriver2/assets/uitest_agent_v1.1.0.so")
+        assertThat(agent.bytes.toString(Charsets.UTF_8)).isEqualTo("NEW")
+        assertThat(agent.sha256).isEqualTo(
+            // sha256("NEW") — verified: printf 'NEW' | shasum -a 256
+            "a253ff09c5a8678e1fd1962b2c329245e139e45f9cc6ced4e5d7ad42c4108fc0"
+        )
     }
 }
