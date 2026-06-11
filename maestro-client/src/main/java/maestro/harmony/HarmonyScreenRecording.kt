@@ -92,6 +92,8 @@ class HarmonyScreenRecording(
     @Volatile
     private var stopped = false
 
+    private var started = false
+
     /**
      * Open the capture socket, verify the daemon ack, and start the background JPEG reader.
      *
@@ -102,11 +104,14 @@ class HarmonyScreenRecording(
         connection = conn
         conn.sendLine(captureEnvelope("startCaptureScreen"))
 
-        // Ack: single raw chunk — daemon sends no trailing newline (verified on device).
+        // Single raw read, mirroring hmdriver2: any JPEG bytes the TCP stack coalesces into
+        // this ack read are intentionally dropped — the splitter resyncs on the next SOI,
+        // so at most the first partial frame is lost.
         val ackBuffer = ByteArray(1024)
         val n = conn.read(ackBuffer)
         val ack = if (n > 0) String(ackBuffer, 0, n) else ""
         if (!ack.contains("true")) {
+            connection = null
             conn.close()
             throw IOException("HarmonyOS daemon refused startCaptureScreen: $ack")
         }
@@ -136,6 +141,7 @@ class HarmonyScreenRecording(
             isDaemon = true
             start()
         }
+        started = true
         LOGGER.info("HarmonyScreenRecording: started (port $port)")
     }
 
@@ -145,10 +151,14 @@ class HarmonyScreenRecording(
      * the mp4 to [out]. Deletes the temp file in a `finally` block regardless of outcome.
      */
     override fun close() {
+        if (!started) return
         stopped = true
         val conn = connection ?: return
         runCatching { conn.sendLine(captureEnvelope("stopCaptureScreen")) }
         runCatching { readerThread?.join(JOIN_TIMEOUT_MS) }
+        if (readerThread?.isAlive == true) {
+            LOGGER.warn("HarmonyScreenRecording: reader thread still alive after ${JOIN_TIMEOUT_MS}ms join — output may be incomplete")
+        }
         runCatching { conn.close() }
         connection = null
 

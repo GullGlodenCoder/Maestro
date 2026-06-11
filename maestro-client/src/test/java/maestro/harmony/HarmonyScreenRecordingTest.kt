@@ -143,4 +143,32 @@ class HarmonyScreenRecordingTest {
         recording.use { }
         assertThat(encoder.output.exists()).isFalse()
     }
+
+    @Test
+    fun `close after failed start does not write the sink`() {
+        val conn = FakeCaptureConnection("""{"exception":"capture busy"}""", emptyList())
+        val sink = Buffer()
+        val recording = HarmonyScreenRecording(connFactory = { _, _ -> conn }, encoder = FakeEncoder(), out = sink)
+        runCatching { recording.start() }
+        recording.close()   // must be a no-op
+        assertThat(sink.size).isEqualTo(0)
+    }
+
+    @Test
+    fun `frame split across two reads is still encoded`() {
+        val whole = frame("SPLITME")
+        val conn = FakeCaptureConnection(
+            """{"result":true}""",
+            listOf(whole.copyOfRange(0, 5), whole.copyOfRange(5, whole.size)),
+        )
+        val encoder = FakeEncoder()
+        val recording = HarmonyScreenRecording(connFactory = { _, _ -> conn }, encoder = encoder, out = Buffer())
+        recording.start()
+        // poll for the frame before closing (reader thread is async)
+        val deadline = System.currentTimeMillis() + 2_000
+        while (encoder.frames.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        recording.use { }
+        assertThat(encoder.frames).hasSize(1)
+        assertThat(encoder.frames[0]).isEqualTo(whole)
+    }
 }
