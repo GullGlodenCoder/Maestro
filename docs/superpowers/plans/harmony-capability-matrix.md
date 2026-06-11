@@ -42,29 +42,29 @@ All ~40 `maestro.Driver` interface methods. Three statuses:
 | `setPermissions()` | Grants runtime permission via `pm grant` | GAP | P6 — no `hdc shell` grant mechanism; `atm dump` is read-only; requires privileged on-device agent |
 | `addMedia()` | Injects file via `adb push` + media scanner | GAP | P6 — `mediatool` is read/delete/query only; `/storage/media/` and `/sdcard/` are inaccessible (Permission denied); no `am broadcast` on HarmonyOS |
 | `setLocation()` | Mock GPS via `appops` + location provider | GAP | P7 — no `hdc shell` verb to inject GNSS location; requires privileged system API |
-| `setOrientation()` | Rotates display via `wm rotation` | IMPLEMENTED (conditional) | P9 — `UiTestDaemonClient.setDisplayRotation` over TCP 8012; requires device-deployed uitest agent (`/data/local/tmp/agent.so` — DevEco deploys it automatically); without agent throws `IllegalStateException` with actionable message; rotation only takes visual effect in landscape-capable foreground apps (same caveat as Android per-activity locks) |
+| `setOrientation()` | Rotates display via `wm rotation` | IMPLEMENTED (conditional) | P9 — `UiTestDaemonClient.setDisplayRotation` over TCP 8012; requires device-deployed uitest agent (`/data/local/tmp/agent.so` — DevEco deploys it automatically or `maestro harmony setup-agent`); without agent throws `IllegalStateException` with actionable message; rotation only takes visual effect in landscape-capable foreground apps (same caveat as Android per-activity locks) |
 | `setAirplaneMode()` | Toggles via `cmd connectivity` or `svc wifi` | GAP | P7 — no connectivity CLI accessible via `hdc shell` |
 | `isAirplaneModeEnabled()` | Reads airplane mode state | GAP | P7 — same connectivity CLI constraint as `setAirplaneMode` |
 | `setProxy()` | Sets proxy via `settings put global http_proxy` | GAP | P7 — no `settings put` proxy verb on HarmonyOS |
 | `resetProxy()` | Clears proxy | GAP | P7 — same constraint as `setProxy` |
-| `startScreenRecording()` | Starts `screenrecord` shell process | GAP | P7 — `uitest screenCap` produces stills only; no video/screen-recording CLI on HarmonyOS |
+| `startScreenRecording()` | Starts `screenrecord` shell process | IMPLEMENTED (conditional) | B5 — daemon `Captures.startCaptureScreen` JPEG stream + jcodec mp4 encode; requires device-deployed uitest agent (`maestro harmony setup-agent`); L3: `startScreenRecording produces an mp4 with frames on real device` |
 
 ## Summary
 
-**28 implemented / 4 matched-noop / 8 gaps out of 40 Driver methods.**
+**29 implemented / 4 matched-noop / 7 gaps out of 40 Driver methods.**
 
-### Implemented (28)
+### Implemented (29)
 name, open, close, isShutdown, capabilities, deviceInfo, contentDescriptor, takeScreenshot,
 tap, longPress, swipe×3, scrollVertical, inputText, eraseText, pressKey, backPress,
 isKeyboardVisible, waitUntilScreenIsStatic, waitForAppToSettle, launchApp, stopApp,
 killApp, clearAppState, openLink, hideKeyboard,
-setOrientation (conditional — requires device-deployed uitest agent; see docs/harmonyos.md).
+setOrientation (conditional — requires device-deployed uitest agent; see docs/harmonyos.md),
+startScreenRecording (conditional — requires device-deployed uitest agent; `maestro harmony setup-agent`).
 
 ### Matched-noop (4)
 isUnicodeInputSupported (returns false), clearKeychain (no-op), setAndroidChromeDevToolsEnabled
 (Driver default), queryOnDeviceElements (Driver default).
 
-### Gaps (8)
+### Gaps (7)
 setPermissions (P6), addMedia (P6), setLocation (P7),
-setAirplaneMode (P7), isAirplaneModeEnabled (P7), setProxy (P7), resetProxy (P7),
-startScreenRecording (P7).
+setAirplaneMode (P7), isAirplaneModeEnabled (P7), setProxy (P7), resetProxy (P7).

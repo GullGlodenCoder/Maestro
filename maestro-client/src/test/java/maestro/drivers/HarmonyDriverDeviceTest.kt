@@ -600,6 +600,55 @@ class HarmonyDriverDeviceTest {
     }
 
     // =========================================================================
+    // Task B5 — startScreenRecording L3 on real device
+    // =========================================================================
+
+    /**
+     * startScreenRecording produces a playable mp4 (B5).
+     *
+     * Procedure:
+     * 1. Start a recording (driver brings the daemon up via ensureDaemon).
+     * 2. Generate on-screen activity (launch Settings) while recording for ~3s
+     *    (the sleep is the recording DURATION, not a flaky wait).
+     * 3. close() the recording and assert the sink received an mp4: size > 1KB and
+     *    bytes 4..7 are the "ftyp" container magic.
+     *
+     * Agent-absent path: if the uitest agent is missing the daemon cannot start and
+     * startScreenRecording throws IllegalStateException — mirror the setOrientation
+     * device test and assert the actionable message instead.
+     */
+    @Test
+    fun `startScreenRecording produces an mp4 with frames on real device`() {
+        val driver = buildRealDriver()
+        driver.open()
+        try {
+            val buffer = Buffer()
+            val recording = driver.startScreenRecording(buffer)
+            // Generate on-screen activity while recording (~3s recording duration)
+            hdcClient().shell("aa start -b com.huawei.hmos.settings -a com.huawei.hmos.settings.MainAbility")
+            Thread.sleep(3000)
+            recording.close()
+
+            val bytes = buffer.readByteArray()
+            println("B5 L3: recorded mp4 size=${bytes.size} bytes")
+            assertThat(bytes.size).isGreaterThan(1024)
+            // mp4 container magic: bytes 4..7 are "ftyp"
+            assertThat(String(bytes, 4, 4, Charsets.US_ASCII)).isEqualTo("ftyp")
+        } catch (e: IllegalStateException) {
+            if (e.message?.contains("uitest daemon did not start") == true) {
+                println("B5 L3 AGENT-ABSENT: ${e.message}")
+                assertThat(e.message).contains("docs/harmonyos.md")
+                return
+            }
+            throw e
+        } finally {
+            hdcClient().shell("aa force-stop com.huawei.hmos.settings")
+            driver.pressKey(KeyCode.HOME)
+            driver.close()
+        }
+    }
+
+    // =========================================================================
     // Task 9.3 — setOrientation L3 on real device
     // =========================================================================
 
