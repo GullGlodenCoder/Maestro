@@ -13,6 +13,9 @@ class ScreenshotUtils {
     companion object {
         private val LOGGER = LoggerFactory.getLogger(ScreenshotUtils::class.java)
 
+        /** Default wall-clock budget for the settle wait when callers don't pass an explicit timeout. */
+        private const val DEFAULT_WAIT_TO_SETTLE_TIMEOUT_MS = 3_000
+
         fun takeScreenshot(out: Sink, compressed: Boolean, driver: Driver) {
             LOGGER.trace("Taking screenshot to output sink")
 
@@ -55,8 +58,16 @@ class ScreenshotUtils {
                     latestHierarchy = hierarchyAfter
                 } while (System.currentTimeMillis() < endTime)
             } else {
+                // Wall-clock bound matters as much as the iteration bound: on screens that
+                // re-render continuously (e.g. a list ticking every 250ms) the hierarchy never
+                // compares equal AND each fetch can take seconds, so 10 unbounded iterations
+                // could stall a tap for minutes even though the gesture already landed.
+                val endTime = System.currentTimeMillis() + DEFAULT_WAIT_TO_SETTLE_TIMEOUT_MS
                 latestHierarchy = initialHierarchy ?: viewHierarchy(driver)
                 repeat(10) {
+                    if (System.currentTimeMillis() >= endTime) {
+                        return latestHierarchy
+                    }
                     val hierarchyAfter = viewHierarchy(driver)
                     if (latestHierarchy == hierarchyAfter) {
                         val isLoading = latestHierarchy.root.attributes.getOrDefault("is-loading", "false").toBoolean()
