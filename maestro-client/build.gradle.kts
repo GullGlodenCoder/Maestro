@@ -157,6 +157,7 @@ dependencies {
     implementation(libs.selenium)
     implementation(libs.selenium.devtools)
     implementation(libs.jcodec)
+    implementation(libs.jcodec.awt)
     implementation(libs.datafaker)
 
     api(libs.logging.sl4j)
