@@ -199,9 +199,23 @@ tasks.named<Test>("test") {
     useJUnitPlatform {
         // HarmonyOS L3 tests require a physically connected device + a deployed uitest agent,
         // so they are opt-in and excluded from the default (and CI) test run.
-        // Run them explicitly with: ./gradlew :maestro-client:test -PincludeHarmonyDevice
+        // Preferred runner:  ./gradlew :maestro-client:harmonyDeviceTest
+        // Or run via the default test task: ./gradlew :maestro-client:test -PincludeHarmonyDevice
         if (!project.hasProperty("includeHarmonyDevice")) {
             excludeTags("harmony-device")
         }
     }
+}
+
+// First-class runner for the on-device HarmonyOS tests (@Tag harmony-device).
+// Requires a device connected via hdc; tests self-skip (JUnit assumption) when none is present.
+// The default `test` task keeps excluding the tag (see above) so CI stays device-free.
+tasks.register<Test>("harmonyDeviceTest") {
+    description = "Runs HarmonyOS on-device tests (requires a device connected via hdc)"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("harmony-device") }
+    // Device state is external — never consider this task up-to-date.
+    outputs.upToDateWhen { false }
 }
