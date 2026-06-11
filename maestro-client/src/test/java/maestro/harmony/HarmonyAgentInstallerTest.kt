@@ -151,10 +151,15 @@ class HarmonyAgentInstallerTest {
         var verified = false
         val installer = HarmonyAgentInstaller(
             HdcClient("SERIAL", runner = runner),
-            daemonVerifier = { verified = true },
+            daemonVerifier = {
+                // Ordering contract: the stale daemon must be killed BEFORE verification,
+                // otherwise the old agent stays loaded in the running daemon.
+                assertThat(runner.commands.map { it.joinToString(" ") }.any { it.contains("pkill") }).isTrue()
+                verified = true
+            },
         )
         installer.restartDaemonAndVerify()
-        assertThat(runner.commands.map { it.joinToString(" ") }.any { it.contains("pkill") && it.contains("uitest") }).isTrue()
+        assertThat(runner.commands.map { it.joinToString(" ") }.any { it.contains("pkill") && it.contains("uitest start-daemon") }).isTrue()
         assertThat(verified).isTrue()
     }
 

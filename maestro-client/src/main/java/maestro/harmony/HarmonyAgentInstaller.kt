@@ -103,13 +103,16 @@ class HarmonyAgentInstaller(
 
     /**
      * Kill any stale uitest daemon (which may hold the OLD agent in memory via `dlopen`),
-     * then start a fresh daemon and verify that port 8012 responds to `Driver.create`.
+     * then starts the daemon and verifies it responds on port 8012. The verification
+     * port-forward is removed afterwards; driver sessions re-establish their own.
      *
-     * `pkill -f uitest` is best-effort — if no daemon is running the non-zero exit code
-     * from `pkill` is silently ignored.
+     * `pkill -f 'uitest start-daemon'` is best-effort — if no daemon is running the
+     * non-zero exit code from `pkill` is silently ignored.
      */
     fun restartDaemonAndVerify() {
-        runCatching { hdc.shell("pkill -f uitest") }   // best-effort: no daemon running is fine
+        // Narrow pattern: only kills the long-running daemon process, never in-flight
+        // uitest dumpLayout / screenCap / uiInput one-shots.
+        runCatching { hdc.shell("pkill -f 'uitest start-daemon'") }
         daemonVerifier()
     }
 
@@ -156,6 +159,8 @@ class HarmonyAgentInstaller(
          */
         fun parseWheelUrl(pypiJson: String): String {
             val root = MAPPER.readTree(pypiJson)
+            // hmdriver2 is pure-Python and publishes exactly one py3-none-any wheel per
+            // release, so firstOrNull reliably returns the single bdist_wheel entry.
             val wheel = root.path("urls").firstOrNull {
                 it.path("packagetype").asText() == "bdist_wheel"
             } ?: throw IOException(
@@ -217,6 +222,8 @@ object HttpDownloader : Downloader {
 
     override fun download(url: String): ByteArray {
         val request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url)).GET().build()
+        // Buffers the entire response in memory — fine for the ~150 KB wheel and the small
+        // PyPI JSON payload; switch to a streaming body handler if ever used for large artifacts.
         val response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofByteArray())
         if (response.statusCode() !in 200..299) {
             throw IOException("GET $url failed: HTTP ${response.statusCode()}")
