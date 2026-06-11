@@ -53,4 +53,28 @@ class HarmonyAgentInstallerTest {
         assertThat(HarmonyAgentInstaller.pickLatestAgentAsset(names))
             .isEqualTo("hmdriver2/assets/uitest_agent_v1.10.so")
     }
+
+    // -------------------------------------------------------------------------
+    // A2: PyPI wheel-URL parsing
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `parseWheelUrl returns the bdist_wheel url`() {
+        val json = """
+            {"info":{"version":"1.4.4"},"urls":[
+              {"packagetype":"sdist","filename":"hmdriver2-1.4.4.tar.gz","url":"https://files.pythonhosted.org/x/hmdriver2-1.4.4.tar.gz"},
+              {"packagetype":"bdist_wheel","filename":"hmdriver2-1.4.4-py3-none-any.whl","url":"https://files.pythonhosted.org/x/hmdriver2-1.4.4-py3-none-any.whl"}
+            ]}
+        """.trimIndent()
+        assertThat(HarmonyAgentInstaller.parseWheelUrl(json))
+            .isEqualTo("https://files.pythonhosted.org/x/hmdriver2-1.4.4-py3-none-any.whl")
+    }
+
+    @Test
+    fun `parseWheelUrl throws when no wheel in release`() {
+        val json = """{"info":{"version":"1.4.4"},"urls":[{"packagetype":"sdist","filename":"x.tar.gz","url":"https://x/x.tar.gz"}]}"""
+        org.junit.jupiter.api.assertThrows<java.io.IOException> {
+            HarmonyAgentInstaller.parseWheelUrl(json)
+        }
+    }
 }

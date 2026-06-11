@@ -19,6 +19,9 @@
 
 package maestro.harmony
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import java.io.IOException
+
 /**
  * Installs the native `agent.so` required by the HarmonyOS uitest daemon onto a device.
  *
@@ -35,6 +38,8 @@ class HarmonyAgentInstaller {
     companion object {
         private val AGENT_ENTRY_REGEX =
             Regex("""hmdriver2/assets/uitest_agent_v([0-9]+(?:\.[0-9]+)*)\.so""")
+
+        private val MAPPER = jacksonObjectMapper()
 
         private val VERSION_COMPARATOR = Comparator<List<Int>> { a, b ->
             for (i in 0 until maxOf(a.size, b.size)) {
@@ -59,5 +64,20 @@ class HarmonyAgentInstaller {
                 }
                 .maxWithOrNull(compareBy(VERSION_COMPARATOR) { it.second })
                 ?.first
+
+        /**
+         * Parse the PyPI JSON-API payload and return the URL of the latest release's wheel.
+         *
+         * @throws IOException if the payload contains no `bdist_wheel` artifact.
+         */
+        fun parseWheelUrl(pypiJson: String): String {
+            val root = MAPPER.readTree(pypiJson)
+            val wheel = root.path("urls").firstOrNull {
+                it.path("packagetype").asText() == "bdist_wheel"
+            } ?: throw IOException(
+                "hmdriver2 release on PyPI has no wheel (bdist_wheel) artifact"
+            )
+            return wheel.path("url").asText()
+        }
     }
 }
