@@ -147,19 +147,36 @@ class HarmonyAgentInstallerTest {
 
     @Test
     fun `restartDaemonAndVerify kills stale daemon then runs verifier`() {
-        val runner = RecordingRunner()
+        val psOutput = "shell         55173      1 0 08:13:58 ?     00:00:00 uitest start-daemon singleness\n" +
+            "shell         60001      1 0 09:00:00 ?     00:00:00 some-other-proc\n"
+        val runner = RecordingRunner(mapOf("ps -ef" to ProcessResult(0, psOutput, "")))
         var verified = false
         val installer = HarmonyAgentInstaller(
             HdcClient("SERIAL", runner = runner),
             daemonVerifier = {
-                // Ordering contract: the stale daemon must be killed BEFORE verification,
+                // Ordering contract: kill -9 must be issued BEFORE verification,
                 // otherwise the old agent stays loaded in the running daemon.
-                assertThat(runner.commands.map { it.joinToString(" ") }.any { it.contains("pkill") }).isTrue()
+                assertThat(runner.commands.map { it.joinToString(" ") }
+                    .any { it.contains("shell") && it.contains("kill -9 55173") }).isTrue()
                 verified = true
             },
         )
         installer.restartDaemonAndVerify()
-        assertThat(runner.commands.map { it.joinToString(" ") }.any { it.contains("pkill") && it.contains("uitest start-daemon") }).isTrue()
+        val joined = runner.commands.map { it.joinToString(" ") }
+        assertThat(joined.any { it.contains("shell") && it.contains("kill -9 55173") }).isTrue()
+        assertThat(joined.none { it.contains("kill -9 60001") }).isTrue()
+        assertThat(verified).isTrue()
+    }
+
+    @Test
+    fun `killStaleDaemons is best-effort when ps fails`() {
+        val runner = RecordingRunner(mapOf("ps -ef" to ProcessResult(1, "", "ps: not found")))
+        var verified = false
+        val installer = HarmonyAgentInstaller(
+            HdcClient("SERIAL", runner = runner),
+            daemonVerifier = { verified = true },
+        )
+        installer.restartDaemonAndVerify()
         assertThat(verified).isTrue()
     }
 

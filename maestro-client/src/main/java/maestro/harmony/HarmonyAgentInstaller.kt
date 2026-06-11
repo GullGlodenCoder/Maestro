@@ -102,18 +102,32 @@ class HarmonyAgentInstaller(
     }
 
     /**
-     * Kill any stale uitest daemon (which may hold the OLD agent in memory via `dlopen`),
-     * then starts the daemon and verifies it responds on port 8012. The verification
-     * port-forward is removed afterwards; driver sessions re-establish their own.
-     *
-     * `pkill -f 'uitest start-daemon'` is best-effort — if no daemon is running the
-     * non-zero exit code from `pkill` is silently ignored.
+     * Kill any stale daemon (it may hold the OLD agent in memory), then start the daemon
+     * and verify it responds on port 8012. The verification port-forward is removed
+     * afterwards; driver sessions re-establish their own.
      */
     fun restartDaemonAndVerify() {
-        // Narrow pattern: only kills the long-running daemon process, never in-flight
-        // uitest dumpLayout / screenCap / uiInput one-shots.
-        runCatching { hdc.shell("pkill -f 'uitest start-daemon'") }
+        killStaleDaemons()
         daemonVerifier()
+    }
+
+    /**
+     * Kill running `uitest start-daemon` processes with SIGKILL.
+     *
+     * SIGTERM is denied by the device policy for the daemonized process (verified
+     * on-device: `pkill: TERM->…: Permission denied`), so pkill/kill default signals
+     * cannot work. We parse `ps -ef` for the daemon command line and `kill -9` each
+     * pid — the same approach hmdriver2 uses. Best-effort: no daemon running is fine,
+     * and one-shot `uitest dumpLayout`/`screenCap` invocations are NOT matched (their
+     * command lines don't contain "start-daemon").
+     */
+    private fun killStaleDaemons() {
+        runCatching {
+            hdc.shell("ps -ef").lines()
+                .filter { it.contains("uitest start-daemon") }
+                .mapNotNull { it.trim().split(Regex("\\s+")).getOrNull(1) }
+                .forEach { pid -> runCatching { hdc.shell("kill -9 $pid") } }
+        }
     }
 
     companion object {
