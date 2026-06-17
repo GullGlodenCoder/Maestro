@@ -110,4 +110,8 @@ interface Driver {
         return listOf()
     }
 
+    fun performGesture(pointers: List<PointerPath>) {
+        throw UnsupportedOperationException("performGesture (multi-touch) not supported by ${name()}")
+    }
+
 }
