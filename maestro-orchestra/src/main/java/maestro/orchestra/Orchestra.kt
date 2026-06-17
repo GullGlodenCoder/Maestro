@@ -345,6 +345,11 @@ class Orchestra(
             is ScrollUntilVisibleCommand -> scrollUntilVisible(command)
             is PasteTextCommand -> pasteText()
             is SwipeCommand -> swipeCommand(command)
+            is PinchCommand -> pinchCommand(command)
+            is DragAndDropCommand -> dragAndDropCommand(command)
+            is PullToRefreshCommand -> pullToRefreshCommand(command)
+            is SwipeRowActionCommand -> swipeRowActionCommand(command)
+            is EdgeSwipeCommand -> edgeSwipeCommand(command)
             is AssertCommand -> assertCommand(command)
             is AssertScreenshotCommand -> assertScreenshotCommand(command)
             is AssertConditionCommand -> assertConditionCommand(command)
@@ -1575,6 +1580,40 @@ class Orchestra(
 
             else -> error("Illegal arguments for swiping")
         }
+        return true
+    }
+
+    private suspend fun pinchCommand(command: PinchCommand): Boolean {
+        val bounds = command.elementSelector?.let {
+            findElement(it, optional = command.optional).element.bounds
+        }
+        maestro.pinch(bounds, command.out, command.scale, command.duration)
+        return true
+    }
+
+    private suspend fun dragAndDropCommand(command: DragAndDropCommand): Boolean {
+        val from = findElement(command.from, optional = command.optional).element.bounds.center()
+        val to = findElement(command.to, optional = command.optional).element.bounds.center()
+        maestro.dragAndDrop(from, to, command.dwellMs, command.duration)
+        return true
+    }
+
+    private suspend fun pullToRefreshCommand(command: PullToRefreshCommand): Boolean {
+        val bounds = command.elementSelector?.let {
+            findElement(it, optional = command.optional).element.bounds
+        }
+        maestro.pullToRefresh(bounds)
+        return true
+    }
+
+    private suspend fun swipeRowActionCommand(command: SwipeRowActionCommand): Boolean {
+        val rowBounds = findElement(command.row, optional = command.optional).element.bounds
+        maestro.swipeRowAction(rowBounds, command.leftward, command.distance)
+        return true
+    }
+
+    private suspend fun edgeSwipeCommand(command: EdgeSwipeCommand): Boolean {
+        maestro.edgeSwipe(command.from)
         return true
     }
 

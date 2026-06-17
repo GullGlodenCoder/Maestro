@@ -20,6 +20,7 @@
 package maestro.orchestra
 
 import maestro.device.DeviceOrientation
+import maestro.Edge
 import maestro.KeyCode
 import maestro.Point
 import maestro.ScrollDirection
@@ -105,6 +106,118 @@ data class SwipeCommand(
 
     companion object {
         private const val DEFAULT_DURATION_IN_MILLIS = 400L
+    }
+}
+
+data class PinchCommand(
+    val elementSelector: ElementSelector? = null,
+    val out: Boolean = true,
+    val scale: Double = 1.0,
+    val duration: Long = DEFAULT_DURATION_IN_MILLIS,
+    override val label: String? = null,
+    override val optional: Boolean = false,
+) : Command {
+
+    override val originalDescription: String
+        get() {
+            val target = elementSelector?.let { "on ${it.description()}" } ?: "on screen"
+            return "Pinch ${if (out) "out" else "in"} $target with scale $scale in $duration ms"
+        }
+
+    override fun evaluateScripts(jsEngine: JsEngine): PinchCommand {
+        return copy(
+            elementSelector = elementSelector?.evaluateScripts(jsEngine),
+            label = label?.evaluateScripts(jsEngine)
+        )
+    }
+
+    companion object {
+        private const val DEFAULT_DURATION_IN_MILLIS = 400L
+    }
+}
+
+data class DragAndDropCommand(
+    val from: ElementSelector,
+    val to: ElementSelector,
+    val dwellMs: Long = DEFAULT_DWELL_IN_MILLIS,
+    val duration: Long = DEFAULT_DURATION_IN_MILLIS,
+    override val label: String? = null,
+    override val optional: Boolean = false,
+) : Command {
+
+    override val originalDescription: String
+        get() = "Drag from ${from.description()} and drop on ${to.description()} in $duration ms"
+
+    override fun evaluateScripts(jsEngine: JsEngine): DragAndDropCommand {
+        return copy(
+            from = from.evaluateScripts(jsEngine),
+            to = to.evaluateScripts(jsEngine),
+            label = label?.evaluateScripts(jsEngine)
+        )
+    }
+
+    companion object {
+        private const val DEFAULT_DWELL_IN_MILLIS = 200L
+        private const val DEFAULT_DURATION_IN_MILLIS = 400L
+    }
+}
+
+data class PullToRefreshCommand(
+    val elementSelector: ElementSelector? = null,
+    override val label: String? = null,
+    override val optional: Boolean = false,
+) : Command {
+
+    override val originalDescription: String
+        get() {
+            val target = elementSelector?.let { "on ${it.description()}" } ?: "on screen"
+            return "Pull to refresh $target"
+        }
+
+    override fun evaluateScripts(jsEngine: JsEngine): PullToRefreshCommand {
+        return copy(
+            elementSelector = elementSelector?.evaluateScripts(jsEngine),
+            label = label?.evaluateScripts(jsEngine)
+        )
+    }
+}
+
+data class SwipeRowActionCommand(
+    val row: ElementSelector,
+    val leftward: Boolean = true,
+    val distance: Int = DEFAULT_DISTANCE,
+    override val label: String? = null,
+    override val optional: Boolean = false,
+) : Command {
+
+    override val originalDescription: String
+        get() = "Swipe row ${if (leftward) "leftward" else "rightward"} on ${row.description()} by $distance"
+
+    override fun evaluateScripts(jsEngine: JsEngine): SwipeRowActionCommand {
+        return copy(
+            row = row.evaluateScripts(jsEngine),
+            label = label?.evaluateScripts(jsEngine)
+        )
+    }
+
+    companion object {
+        private const val DEFAULT_DISTANCE = 200
+    }
+}
+
+data class EdgeSwipeCommand(
+    val from: Edge = Edge.LEFT,
+    override val label: String? = null,
+    override val optional: Boolean = false,
+) : Command {
+
+    override val originalDescription: String
+        get() = "Edge swipe from $from"
+
+    override fun evaluateScripts(jsEngine: JsEngine): EdgeSwipeCommand {
+        return copy(
+            label = label?.evaluateScripts(jsEngine)
+        )
     }
 }
 
