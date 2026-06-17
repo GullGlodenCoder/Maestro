@@ -172,6 +172,50 @@ class Maestro(
         waitForAppToSettle(waitToSettleTimeoutMs = waitToSettleTimeoutMs)
     }
 
+    private suspend fun screenBounds(): Bounds {
+        val info = deviceInfo()
+        return Bounds(0, 0, info.widthGrid, info.heightGrid)
+    }
+
+    suspend fun pinch(bounds: Bounds?, out: Boolean, scale: Double, durationMs: Long = 400, waitToSettleTimeoutMs: Int? = null) {
+        val target = bounds ?: screenBounds()
+        LOGGER.info("Pinching ${if (out) "out" else "in"} on $target with scale $scale")
+        val paths = GestureGeometry.pinch(target, out, scale, durationMs)
+        runInterruptible(Dispatchers.IO) { driver.performGesture(paths) }
+        waitForAppToSettle(waitToSettleTimeoutMs = waitToSettleTimeoutMs)
+    }
+
+    suspend fun dragAndDrop(from: Point, to: Point, dwellMs: Long = 200, durationMs: Long = 400, waitToSettleTimeoutMs: Int? = null) {
+        LOGGER.info("Dragging from $from to $to")
+        val paths = GestureGeometry.drag(from, to, dwellMs, durationMs)
+        runInterruptible(Dispatchers.IO) { driver.performGesture(paths) }
+        waitForAppToSettle(waitToSettleTimeoutMs = waitToSettleTimeoutMs)
+    }
+
+    suspend fun pullToRefresh(bounds: Bounds?, durationMs: Long = 500, waitToSettleTimeoutMs: Int? = null) {
+        val target = bounds ?: screenBounds()
+        LOGGER.info("Pulling to refresh on $target")
+        val paths = GestureGeometry.pull(target, distanceRatio = 0.6, durationMs = durationMs)
+        runInterruptible(Dispatchers.IO) { driver.performGesture(paths) }
+        waitForAppToSettle(waitToSettleTimeoutMs = waitToSettleTimeoutMs)
+    }
+
+    suspend fun swipeRowAction(rowBounds: Bounds, leftward: Boolean, distance: Int, durationMs: Long = 300, waitToSettleTimeoutMs: Int? = null) {
+        LOGGER.info("Swiping row ${if (leftward) "leftward" else "rightward"} on $rowBounds by $distance")
+        val paths = GestureGeometry.rowSwipe(rowBounds, leftward, distance, durationMs)
+        runInterruptible(Dispatchers.IO) { driver.performGesture(paths) }
+        waitForAppToSettle(waitToSettleTimeoutMs = waitToSettleTimeoutMs)
+    }
+
+    suspend fun edgeSwipe(from: Edge, durationMs: Long = 300, waitToSettleTimeoutMs: Int? = null) {
+        val screen = screenBounds()
+        val inset = screen.width / 3
+        LOGGER.info("Edge swiping from $from")
+        val paths = GestureGeometry.edge(screen, from, inset, durationMs)
+        runInterruptible(Dispatchers.IO) { driver.performGesture(paths) }
+        waitForAppToSettle(waitToSettleTimeoutMs = waitToSettleTimeoutMs)
+    }
+
     suspend fun scrollVertical() {
         LOGGER.info("Scrolling vertically")
 
