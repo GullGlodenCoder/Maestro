@@ -282,29 +282,58 @@ class Service(
             val pointers = request.pointersList
             require(pointers.isNotEmpty()) { "performGesture: no pointers" }
 
-            // Total gesture duration across all pointers (relative ms).
-            val totalDurationMs = pointers
-                .flatMap { it.keyframesList }
-                .maxOfOrNull { it.timeMs }
-                ?.coerceAtLeast(1L) ?: 1L
+            if (pointers.size == 1) {
+                // UiAutomator's performMultiPointerGesture requires >= 2 pointers, so a
+                // single-finger gesture is injected through the single-pointer swipe-path API.
+                performSinglePointerGesture(pointers[0])
+            } else {
+                // Total gesture duration across all pointers (relative ms).
+                val totalDurationMs = pointers
+                    .flatMap { it.keyframesList }
+                    .maxOfOrNull { it.timeMs }
+                    ?.coerceAtLeast(1L) ?: 1L
 
-            val steps = ((totalDurationMs / GESTURE_STEP_MS) + 1)
-                .coerceIn(2L, MAX_GESTURE_STEPS.toLong())
-                .toInt()
+                val steps = ((totalDurationMs / GESTURE_STEP_MS) + 1)
+                    .coerceIn(2L, MAX_GESTURE_STEPS.toLong())
+                    .toInt()
 
-            // One PointerCoords[] per finger, all the same length (lockstep stepping).
-            val touches = pointers
-                .map { samplePointer(it, totalDurationMs, steps) }
-                .toTypedArray()
+                // One PointerCoords[] per finger, all the same length (lockstep stepping).
+                val touches = pointers
+                    .map { samplePointer(it, totalDurationMs, steps) }
+                    .toTypedArray()
 
-            val ok = uiDevice.performMultiPointerGestureExt(touches)
-            if (!ok) Log.w(TAG, "performMultiPointerGesture returned false")
+                val ok = uiDevice.performMultiPointerGestureExt(touches)
+                if (!ok) Log.w(TAG, "performMultiPointerGesture returned false")
+            }
 
             responseObserver.onNext(gestureResponse {})
             responseObserver.onCompleted()
         } catch (t: Throwable) {
             responseObserver.onError(t.internalError())
         }
+    }
+
+    private fun performSinglePointerGesture(pointer: MaestroAndroid.GesturePointer) {
+        val keyframes = pointer.keyframesList
+        require(keyframes.size >= 2) {
+            "performGesture: pointer ${pointer.pointerId} needs >= 2 keyframes"
+        }
+        val firstMs = keyframes.first().timeMs
+        val lastMs = keyframes.last().timeMs
+        val totalMs = (lastMs - firstMs).coerceAtLeast(1L)
+        val steps = ((totalMs / GESTURE_STEP_MS) + 1)
+            .coerceIn(2L, MAX_GESTURE_STEPS.toLong())
+            .toInt()
+        val points = Array(steps) { i ->
+            val t = firstMs + (totalMs * i / (steps - 1))
+            val (x, y) = interpolate(keyframes, t)
+            android.graphics.Point(x.toInt(), y.toInt())
+        }
+        // UiDevice.swipe injects ~5ms per step between consecutive points; pick segmentSteps so
+        // the overall path duration roughly matches the requested gesture time.
+        val segmentSteps = ((totalMs.toDouble() / (steps - 1)) / 5.0).toInt().coerceAtLeast(1)
+        val ok = uiDevice.swipe(points, segmentSteps)
+        if (!ok) Log.w(TAG, "UiDevice.swipe(path) returned false")
     }
 
     private fun samplePointer(
