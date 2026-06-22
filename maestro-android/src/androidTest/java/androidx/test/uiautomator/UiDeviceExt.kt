@@ -1,5 +1,7 @@
 package androidx.test.uiautomator
 
+import android.view.MotionEvent
+
 object UiDeviceExt {
 
     /**
@@ -10,6 +12,15 @@ object UiDeviceExt {
         interactionController.clickNoSync(
             x, y
         )
+    }
+
+    /**
+     * Exposes UiAutomator's package-private multi-pointer gesture injection. Each element of
+     * [touches] is one finger's path (a [MotionEvent.PointerCoords] per gesture step); all arrays
+     * must be the same length, as the controller steps every pointer in lockstep.
+     */
+    fun UiDevice.performMultiPointerGestureExt(touches: Array<Array<MotionEvent.PointerCoords>>): Boolean {
+        return interactionController.performMultiPointerGesture(*touches)
     }
 
 }
