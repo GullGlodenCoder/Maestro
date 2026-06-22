@@ -12,6 +12,8 @@ service MaestroDriver {
 
   rpc tap(TapRequest) returns (TapResponse) {}
 
+  rpc performGesture(GestureRequest) returns (GestureResponse) {}
+
   rpc inputText(InputTextRequest) returns (InputTextResponse) {}
 
   rpc eraseAllText(EraseAllTextRequest) returns (EraseAllTextResponse) {}
@@ -75,6 +77,24 @@ message TapRequest {
 }
 
 message TapResponse {}
+
+// Multi-touch gesture: replay N timed pointer paths.
+message GestureRequest {
+  repeated GesturePointer pointers = 1;
+}
+
+message GesturePointer {
+  int32 pointerId = 1;
+  repeated GestureKeyframe keyframes = 2;
+}
+
+message GestureKeyframe {
+  int64 timeMs = 1;
+  int32 x = 2;
+  int32 y = 3;
+}
+
+message GestureResponse {}
 
 message InputTextRequest {
   string text = 1;
