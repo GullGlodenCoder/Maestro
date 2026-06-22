@@ -35,12 +35,14 @@ import android.view.KeyEvent.KEYCODE_SLASH
 import android.view.KeyEvent.KEYCODE_SPACE
 import android.view.KeyEvent.KEYCODE_STAR
 import android.view.KeyEvent.META_SHIFT_LEFT_ON
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiDeviceExt.clickExt
+import androidx.test.uiautomator.UiDeviceExt.performMultiPointerGestureExt
 import com.google.android.gms.location.LocationServices
 import dev.mobile.maestro.location.FusedLocationProvider
 import dev.mobile.maestro.location.LocationManagerProvider
@@ -60,6 +62,7 @@ import maestro_android.checkWindowUpdatingResponse
 import maestro_android.deviceInfo
 import maestro_android.emptyResponse
 import maestro_android.eraseAllTextResponse
+import maestro_android.gestureResponse
 import maestro_android.inputTextResponse
 import maestro_android.launchAppResponse
 import maestro_android.screenshotResponse
@@ -127,6 +130,12 @@ class Service(
     companion object {
         private const val TAG = "Maestro"
         private const val UPDATE_INTERVAL_IN_MILLIS = 2000L
+
+        // performGesture sampling: resample each pointer path at ~uniform time steps so
+        // every pointer yields an equal-length PointerCoords[] (performMultiPointerGesture
+        // steps all pointers in lockstep) and dwell/relative timing is approximately kept.
+        private const val GESTURE_STEP_MS = 16L
+        private const val MAX_GESTURE_STEPS = 500
 
         private val ERROR_TYPE_KEY: Metadata.Key<String> =
             Metadata.Key.of("error-type", Metadata.ASCII_STRING_MARSHALLER)
@@ -263,6 +272,108 @@ class Service(
         } catch (t: Throwable) {
             responseObserver.onError(t.internalError())
         }
+    }
+
+    override fun performGesture(
+        request: MaestroAndroid.GestureRequest,
+        responseObserver: StreamObserver<MaestroAndroid.GestureResponse>
+    ) {
+        try {
+            val pointers = request.pointersList
+            require(pointers.isNotEmpty()) { "performGesture: no pointers" }
+
+            if (pointers.size == 1) {
+                // UiAutomator's performMultiPointerGesture requires >= 2 pointers, so a
+                // single-finger gesture is injected through the single-pointer swipe-path API.
+                performSinglePointerGesture(pointers[0])
+            } else {
+                // Total gesture duration across all pointers (relative ms).
+                val totalDurationMs = pointers
+                    .flatMap { it.keyframesList }
+                    .maxOfOrNull { it.timeMs }
+                    ?.coerceAtLeast(1L) ?: 1L
+
+                val steps = ((totalDurationMs / GESTURE_STEP_MS) + 1)
+                    .coerceIn(2L, MAX_GESTURE_STEPS.toLong())
+                    .toInt()
+
+                // One PointerCoords[] per finger, all the same length (lockstep stepping).
+                val touches = pointers
+                    .map { samplePointer(it, totalDurationMs, steps) }
+                    .toTypedArray()
+
+                val ok = uiDevice.performMultiPointerGestureExt(touches)
+                if (!ok) Log.w(TAG, "performMultiPointerGesture returned false")
+            }
+
+            responseObserver.onNext(gestureResponse {})
+            responseObserver.onCompleted()
+        } catch (t: Throwable) {
+            responseObserver.onError(t.internalError())
+        }
+    }
+
+    private fun performSinglePointerGesture(pointer: MaestroAndroid.GesturePointer) {
+        val keyframes = pointer.keyframesList
+        require(keyframes.size >= 2) {
+            "performGesture: pointer ${pointer.pointerId} needs >= 2 keyframes"
+        }
+        val firstMs = keyframes.first().timeMs
+        val lastMs = keyframes.last().timeMs
+        val totalMs = (lastMs - firstMs).coerceAtLeast(1L)
+        val steps = ((totalMs / GESTURE_STEP_MS) + 1)
+            .coerceIn(2L, MAX_GESTURE_STEPS.toLong())
+            .toInt()
+        val points = Array(steps) { i ->
+            val t = firstMs + (totalMs * i / (steps - 1))
+            val (x, y) = interpolate(keyframes, t)
+            android.graphics.Point(x.toInt(), y.toInt())
+        }
+        // UiDevice.swipe injects ~5ms per step between consecutive points; pick segmentSteps so
+        // the overall path duration roughly matches the requested gesture time.
+        val segmentSteps = ((totalMs.toDouble() / (steps - 1)) / 5.0).toInt().coerceAtLeast(1)
+        val ok = uiDevice.swipe(points, segmentSteps)
+        if (!ok) Log.w(TAG, "UiDevice.swipe(path) returned false")
+    }
+
+    private fun samplePointer(
+        pointer: MaestroAndroid.GesturePointer,
+        totalDurationMs: Long,
+        steps: Int
+    ): Array<MotionEvent.PointerCoords> {
+        val keyframes = pointer.keyframesList
+        require(keyframes.size >= 2) {
+            "performGesture: pointer ${pointer.pointerId} needs >= 2 keyframes"
+        }
+        val firstMs = keyframes.first().timeMs
+        val lastMs = keyframes.last().timeMs
+        return Array(steps) { i ->
+            val t = (totalDurationMs * i / (steps - 1)).coerceIn(firstMs, lastMs)
+            val (x, y) = interpolate(keyframes, t)
+            MotionEvent.PointerCoords().apply {
+                this.x = x
+                this.y = y
+                pressure = 1f
+                size = 1f
+            }
+        }
+    }
+
+    private fun interpolate(
+        keyframes: List<MaestroAndroid.GestureKeyframe>,
+        t: Long
+    ): Pair<Float, Float> {
+        for (i in 0 until keyframes.size - 1) {
+            val a = keyframes[i]
+            val b = keyframes[i + 1]
+            if (t in a.timeMs..b.timeMs) {
+                val span = (b.timeMs - a.timeMs).coerceAtLeast(1L)
+                val f = (t - a.timeMs).toFloat() / span
+                return (a.x + (b.x - a.x) * f) to (a.y + (b.y - a.y) * f)
+            }
+        }
+        val last = keyframes.last()
+        return last.x.toFloat() to last.y.toFloat()
     }
 
     override fun addMedia(responseObserver: StreamObserver<MaestroAndroid.AddMediaResponse>): StreamObserver<MaestroAndroid.AddMediaRequest> {

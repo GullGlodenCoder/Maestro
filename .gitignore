@@ -16,3 +16,5 @@ maestro-orchestra/src/test/resources/media/assets/*
 
 # Local files
 local/
+# iOS driver xcodebuild derivedDataPath (buildIosDriver output)
+/driver-iPhoneSimulator/

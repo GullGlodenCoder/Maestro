@@ -24,6 +24,7 @@ import maestro.DeviceInfo
 import maestro.Driver
 import maestro.KeyCode
 import maestro.Point
+import maestro.PointerPath
 import maestro.ScreenRecording
 import maestro.SwipeDirection
 import maestro.TreeNode
@@ -190,6 +191,27 @@ class HarmonyDriver(
     }
 
     override fun swipe(start: Point, end: Point, durationMs: Long) {
+        val velocity = HarmonySwipeUtils.toVelocity(start, end, durationMs)
+        uiTest.uiInputSwipe(start.x, start.y, end.x, end.y, velocity)
+    }
+
+    override fun performGesture(pointers: List<PointerPath>) {
+        // Harmony's reachable input layer (uitest uiInput swipe) is single-pointer and
+        // velocity-based start->end only. Multi-pointer gestures (e.g. pinch) have no verified
+        // primitive, so they degrade loudly rather than silently misbehaving. Capability
+        // MULTITOUCH is intentionally NOT advertised (see capabilities()).
+        require(pointers.isNotEmpty()) { "performGesture: no pointers" }
+        if (pointers.size > 1) {
+            throw UnsupportedOperationException(
+                "HarmonyDriver: multi-pointer gestures (e.g. pinch) are not supported — " +
+                    "the reachable uitest input layer is single-pointer only."
+            )
+        }
+        val keyframes = pointers.single().keyframes
+        require(keyframes.size >= 2) { "performGesture: pointer needs >= 2 keyframes" }
+        val start = keyframes.first().point
+        val end = keyframes.last().point
+        val durationMs = (keyframes.last().timeMs - keyframes.first().timeMs).coerceAtLeast(1)
         val velocity = HarmonySwipeUtils.toVelocity(start, end, durationMs)
         uiTest.uiInputSwipe(start.x, start.y, end.x, end.y, velocity)
     }

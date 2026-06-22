@@ -6,6 +6,7 @@ import com.github.michaelbull.result.runCatching
 import hierarchy.ViewHierarchy
 import maestro.utils.TempFileHandler
 import xcuitest.api.DeviceInfo
+import xcuitest.api.GesturePointer
 import okio.Sink
 import okio.buffer
 import okio.source
@@ -60,6 +61,10 @@ class SimctlIOSDevice(
     }
 
     override fun scroll(xStart: Double, yStart: Double, xEnd: Double, yEnd: Double, duration: Double) {
+        TODO("Not yet implemented")
+    }
+
+    override fun performGesture(pointers: List<GesturePointer>) {
         TODO("Not yet implemented")
     }
 

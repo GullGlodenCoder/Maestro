@@ -125,3 +125,49 @@ Every composite, uniformly: **compute PointerPath(s) → `driver.performGesture(
 4. FakeDriver unit tests for all 5 composites pass (geometry asserted without a device).
 5. `maestro-client` + `maestro-test` compile; FakeDriver suite green.
 6. (Best-effort) on-device Android smoke for `pinch` + `dragAndDrop` confirmed, contingent on the Android build toolchain.
+
+## 11. Implementation outcome (2026-06-22) — all three on-device platforms
+
+Phase B was completed for **Android, iOS, and Harmony** (the design's "out of scope"
+iOS/Harmony were brought in scope) and verified on real devices/simulator. Key
+findings that the design did not anticipate:
+
+- **Android — `performMultiPointerGesture` requires ≥2 pointers.** The 4 single-finger
+  composites (pullToRefresh/dragAndDrop/swipeRowAction/edgeSwipe) failed with
+  `INTERNAL: Must provide coordinates for at least 2 pointers`. Fix: single-pointer
+  gestures go through `UiDevice.swipe(Point[], segmentSteps)` (a single-finger timed
+  path); only the 2-finger pinch uses `performMultiPointerGesture`. Both are reached
+  via `UiDeviceExt` because `InteractionController.performMultiPointerGesture` and
+  `UiDevice.getInteractionController()` are package-private in uiautomator 2.3.0.
+- **Android — the generated gRPC service descriptor lives in `maestro-app.apk`, not
+  `maestro-server.apk`.** `assembleAndroidTest` only rebuilds the test apk
+  (`copyMaestroServer`); the app apk (`dev.mobile.maestro`, which contains
+  `MaestroDriverGrpc.bindService`) is rebuilt by a separate `assemble`/`copyMaestroAndroid`.
+  Without rebuilding it, `performGesture` is `UNIMPLEMENTED` on-device. **Both apks must
+  be rebuilt** when the proto changes.
+- **iOS — true multi-finger is fully supported** via the already-vendored private
+  XCTest APIs: one `XCPointerEventPath` per pointer (`moveToPoint:atOffset:` per
+  keyframe) added to one `XCSynthesizedEventRecord` (`multiFinger` style for ≥2
+  pointers), dispatched via `EventTarget`. New `performGesture` HTTP route on the
+  runner; `IOSDriver.capabilities()` reports `MULTITOUCH`. All 5 composites work,
+  including real 2-finger pinch (verified zooming Apple Maps). The runner is a
+  prebuilt artifact, so new Swift files must be registered in the `.xcodeproj` and the
+  runner zips rebuilt (`buildIosDriver`).
+- **Harmony — single-pointer only.** The reachable input layer (`uitest uiInput swipe`)
+  is single-finger and velocity-based, with no verified multi-pointer primitive (the
+  daemon `agent.so` is an external prebuilt). `HarmonyDriver.performGesture` collapses a
+  single pointer's keyframes to `uiInputSwipe`; multi-pointer (pinch) throws a clear
+  `UnsupportedOperationException` and `MULTITOUCH` is intentionally NOT advertised. The
+  4 single-finger composites work; pinch degrades loudly.
+
+**Verification (real devices):** Android (Huawei CLT-AL01) — pullToRefresh injects the
+computed path (UiDevice "Swiping between [points]"), pinch registered by the system
+multi-pointer detector (HiTouch). Harmony (real device) — single-finger flow fully
+green, pinch throws the expected error. iOS (simulator, same runner code as device) —
+full flow green incl. 2-finger pinch visibly zooming Maps. Host unit suites
+(`maestro-client`/`maestro-test`/`maestro-orchestra`) green.
+
+> Device note: on Huawei EMUI the instrumentation can be suspended by the vendor power
+> manager (`HibStrategy`) mid-flow, and the vendor "纯净模式" prompts on every apk
+> (re)install — both are environmental, unrelated to the gesture implementation. Use
+> `--reinstall-driver=false` after a one-time manual install to avoid the prompts.

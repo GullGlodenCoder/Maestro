@@ -30,10 +30,12 @@ import maestro.DeviceUnreachableException
 import maestro.Driver
 import maestro.Filters
 import maestro.KeyCode
+import maestro.Keyframe
 import maestro.MaestroException
 import maestro.MediaExt
 import maestro.NamedSource
 import maestro.Point
+import maestro.PointerPath
 import maestro.ScreenRecording
 import maestro.SwipeDirection
 import maestro.TreeNode
@@ -53,6 +55,8 @@ import okio.Sink
 import okio.source
 import org.slf4j.LoggerFactory
 import util.XCRunnerCLIUtils
+import xcuitest.api.GestureKeyframe
+import xcuitest.api.GesturePointer
 import java.io.File
 import kotlin.collections.set
 
@@ -140,6 +144,25 @@ class IOSDriver(
     override fun longPress(point: Point) {
         metrics.measured("operation", mapOf("command" to "longPress")) {
             runDeviceCall("longPress") { iosDevice.longPress(point.x, point.y, 3000) }
+        }
+    }
+
+    override fun performGesture(pointers: List<PointerPath>) {
+        metrics.measured("operation", mapOf("command" to "performGesture")) {
+            val deviceInfo = deviceInfo()
+            val dto = pointers.map { pointer ->
+                GesturePointer(
+                    pointerId = pointer.pointerId,
+                    keyframes = pointer.keyframes.map { frame ->
+                        val p = frame.point.coerceIn(
+                            maxWidth = deviceInfo.widthGrid,
+                            maxHeight = deviceInfo.heightGrid,
+                        )
+                        GestureKeyframe(timeMs = frame.timeMs, x = p.x.toDouble(), y = p.y.toDouble())
+                    }
+                )
+            }
+            runDeviceCall("performGesture") { iosDevice.performGesture(dto) }
         }
     }
 
@@ -493,7 +516,7 @@ class IOSDriver(
     }
 
     override fun capabilities(): List<Capability> {
-        return emptyList()
+        return listOf(Capability.MULTITOUCH)
     }
 
     override fun setPermissions(appId: String, permissions: Map<String, String>) {

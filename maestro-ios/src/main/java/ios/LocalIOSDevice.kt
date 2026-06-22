@@ -4,6 +4,7 @@ import com.github.michaelbull.result.*
 import device.IOSDevice
 import device.IOSScreenRecording
 import xcuitest.api.DeviceInfo
+import xcuitest.api.GesturePointer
 import ios.xctest.XCTestIOSDevice
 import okio.Sink
 import java.io.InputStream
@@ -78,6 +79,10 @@ class LocalIOSDevice(
         duration: Double
     ) {
         xcTestDevice.scrollV2(xStart, yStart, xEnd, yEnd, duration)
+    }
+
+    override fun performGesture(pointers: List<GesturePointer>) {
+        xcTestDevice.performGesture(pointers)
     }
 
     override fun input(text: String) {
