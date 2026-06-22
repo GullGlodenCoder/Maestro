@@ -29,6 +29,7 @@ import maestro.KeyCode
 import maestro.MaestroException
 import maestro.OnDeviceElementQuery
 import maestro.Point
+import maestro.PointerPath
 import maestro.ScreenRecording
 import maestro.SwipeDirection
 import maestro.TreeNode
@@ -222,6 +223,12 @@ open class FakeDriver : Driver {
         events += Event.SwipeElementWithDirection(elementPoint, direction, durationMs)
     }
 
+    override fun performGesture(pointers: List<PointerPath>) {
+        ensureOpen()
+
+        events += Event.PerformGesture(pointers)
+    }
+
     override fun backPress() {
         ensureOpen()
 
@@ -390,7 +397,7 @@ open class FakeDriver : Driver {
     }
 
     override fun capabilities(): List<Capability> {
-        return emptyList()
+        return listOf(Capability.MULTITOUCH)
     }
 
     override fun setPermissions(appId: String, permissions: Map<String, String>) {
@@ -468,6 +475,10 @@ open class FakeDriver : Driver {
             val point: Point,
             val swipeDirection: SwipeDirection,
             val durationMs: Long
+        ) : Event(), UserInteraction
+
+        data class PerformGesture(
+            val pointers: List<PointerPath>
         ) : Event(), UserInteraction
 
         data class LaunchApp(

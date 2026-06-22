@@ -34,6 +34,11 @@ data class MaestroCommand(
     val tapOnPointV2Command: TapOnPointV2Command? = null,
     val scrollCommand: ScrollCommand? = null,
     val swipeCommand: SwipeCommand? = null,
+    val pinchCommand: PinchCommand? = null,
+    val dragAndDropCommand: DragAndDropCommand? = null,
+    val pullToRefreshCommand: PullToRefreshCommand? = null,
+    val swipeRowActionCommand: SwipeRowActionCommand? = null,
+    val edgeSwipeCommand: EdgeSwipeCommand? = null,
     val backPressCommand: BackPressCommand? = null,
     @Deprecated("Use assertConditionCommand") val assertCommand: AssertCommand? = null,
     val assertConditionCommand: AssertConditionCommand? = null,
@@ -84,6 +89,11 @@ data class MaestroCommand(
         tapOnPointV2Command = command as? TapOnPointV2Command,
         scrollCommand = command as? ScrollCommand,
         swipeCommand = command as? SwipeCommand,
+        pinchCommand = command as? PinchCommand,
+        dragAndDropCommand = command as? DragAndDropCommand,
+        pullToRefreshCommand = command as? PullToRefreshCommand,
+        swipeRowActionCommand = command as? SwipeRowActionCommand,
+        edgeSwipeCommand = command as? EdgeSwipeCommand,
         backPressCommand = command as? BackPressCommand,
         assertCommand = command as? AssertCommand,
         assertConditionCommand = command as? AssertConditionCommand,
@@ -132,6 +142,11 @@ data class MaestroCommand(
         tapOnPointV2Command != null -> tapOnPointV2Command
         scrollCommand != null -> scrollCommand
         swipeCommand != null -> swipeCommand
+        pinchCommand != null -> pinchCommand
+        dragAndDropCommand != null -> dragAndDropCommand
+        pullToRefreshCommand != null -> pullToRefreshCommand
+        swipeRowActionCommand != null -> swipeRowActionCommand
+        edgeSwipeCommand != null -> edgeSwipeCommand
         backPressCommand != null -> backPressCommand
         assertCommand != null -> assertCommand
         assertConditionCommand != null -> assertConditionCommand

@@ -34,6 +34,8 @@ import maestro.orchestra.ClearKeychainCommand
 import maestro.orchestra.ClearStateCommand
 import maestro.orchestra.Condition
 import maestro.orchestra.CopyTextFromCommand
+import maestro.orchestra.DragAndDropCommand
+import maestro.orchestra.EdgeSwipeCommand
 import maestro.orchestra.SetClipboardCommand
 import maestro.orchestra.ElementSelector
 import maestro.orchestra.ElementTrait
@@ -50,7 +52,9 @@ import maestro.orchestra.MaestroCommand
 import maestro.orchestra.MaestroConfig
 import maestro.orchestra.OpenLinkCommand
 import maestro.orchestra.PasteTextCommand
+import maestro.orchestra.PinchCommand
 import maestro.orchestra.PressKeyCommand
+import maestro.orchestra.PullToRefreshCommand
 import maestro.orchestra.RepeatCommand
 import maestro.orchestra.RetryCommand
 import maestro.orchestra.RunFlowCommand
@@ -66,6 +70,7 @@ import maestro.orchestra.StartRecordingCommand
 import maestro.orchestra.StopAppCommand
 import maestro.orchestra.StopRecordingCommand
 import maestro.orchestra.SwipeCommand
+import maestro.orchestra.SwipeRowActionCommand
 import maestro.orchestra.TakeScreenshotCommand
 import maestro.orchestra.TapOnElementCommand
 import maestro.orchestra.TapOnPointV2Command
@@ -114,6 +119,11 @@ data class YamlFluentCommand(
     val launchApp: YamlLaunchApp? = null,
     val setPermissions: YamlSetPermissions? = null,
     val swipe: YamlSwipe? = null,
+    val pinch: YamlPinch? = null,
+    val dragAndDrop: YamlDragAndDrop? = null,
+    val pullToRefresh: YamlPullToRefresh? = null,
+    val swipeRowAction: YamlSwipeRowAction? = null,
+    val edgeSwipe: YamlEdgeSwipe? = null,
     val openLink: YamlOpenLink? = null,
     val openBrowser: String? = null,
     val pressKey: YamlPressKey? = null,
@@ -252,6 +262,11 @@ data class YamlFluentCommand(
             inputRandomColorName != null -> listOf(MaestroCommand(InputRandomCommand(inputType = InputRandomType.TEXT_COLOR, label = inputRandomColorName.label, optional = inputRandomColorName.optional)))
 
             swipe != null -> listOf(swipeCommand(swipe))
+            pinch != null -> listOf(pinchCommand(pinch))
+            dragAndDrop != null -> listOf(dragAndDropCommand(dragAndDrop))
+            pullToRefresh != null -> listOf(pullToRefreshCommand(pullToRefresh))
+            swipeRowAction != null -> listOf(swipeRowActionCommand(swipeRowAction))
+            edgeSwipe != null -> listOf(edgeSwipeCommand(edgeSwipe))
             openLink != null -> listOf(
                 MaestroCommand(
                     OpenLinkCommand(
@@ -894,6 +909,64 @@ data class YamlFluentCommand(
                 label = swipeElement.label,
                 optional = swipeElement.optional,
                 waitToSettleTimeoutMs = swipeElement.waitToSettleTimeoutMs
+            )
+        )
+    }
+
+    private fun pinchCommand(pinch: YamlPinch): MaestroCommand {
+        return MaestroCommand(
+            pinchCommand = PinchCommand(
+                elementSelector = pinch.on?.let { toElementSelector(it) },
+                out = pinch.out,
+                scale = pinch.scale,
+                duration = pinch.duration,
+                label = pinch.label,
+                optional = pinch.optional,
+            )
+        )
+    }
+
+    private fun dragAndDropCommand(dragAndDrop: YamlDragAndDrop): MaestroCommand {
+        return MaestroCommand(
+            dragAndDropCommand = DragAndDropCommand(
+                from = toElementSelector(dragAndDrop.from),
+                to = toElementSelector(dragAndDrop.to),
+                dwellMs = dragAndDrop.dwellMs,
+                duration = dragAndDrop.duration,
+                label = dragAndDrop.label,
+                optional = dragAndDrop.optional,
+            )
+        )
+    }
+
+    private fun pullToRefreshCommand(pullToRefresh: YamlPullToRefresh): MaestroCommand {
+        return MaestroCommand(
+            pullToRefreshCommand = PullToRefreshCommand(
+                elementSelector = pullToRefresh.on?.let { toElementSelector(it) },
+                label = pullToRefresh.label,
+                optional = pullToRefresh.optional,
+            )
+        )
+    }
+
+    private fun swipeRowActionCommand(swipeRowAction: YamlSwipeRowAction): MaestroCommand {
+        return MaestroCommand(
+            swipeRowActionCommand = SwipeRowActionCommand(
+                row = toElementSelector(swipeRowAction.row),
+                leftward = swipeRowAction.leftward,
+                distance = swipeRowAction.distance,
+                label = swipeRowAction.label,
+                optional = swipeRowAction.optional,
+            )
+        )
+    }
+
+    private fun edgeSwipeCommand(edgeSwipe: YamlEdgeSwipe): MaestroCommand {
+        return MaestroCommand(
+            edgeSwipeCommand = EdgeSwipeCommand(
+                from = edgeSwipe.from,
+                label = edgeSwipe.label,
+                optional = edgeSwipe.optional,
             )
         )
     }
