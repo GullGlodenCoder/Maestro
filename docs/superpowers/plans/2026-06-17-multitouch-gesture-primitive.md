@@ -10,6 +10,17 @@
 
 **Phasing:** Phase A (Tasks 1–5) is the host core — fully verifiable with `FakeDriver`, no device, no Android toolchain. Phase B (Tasks 6–9) is the Android on-device leg and requires rebuilding `maestro-server.apk` (Android SDK). Phase A is independently deliverable.
 
+> **Status (2026-06-22): DONE — and extended to all three on-device platforms.** Phase B
+> shipped for Android, iOS, and Harmony, each verified on real hardware (iOS via
+> simulator, same runner code). Real-device testing corrected two Android assumptions in
+> this plan — see the design doc §11 "Implementation outcome":
+> (1) `performMultiPointerGesture` needs ≥2 pointers, so single-finger composites use
+> `UiDevice.swipe(Point[], steps)` and only pinch uses `performMultiPointerGesture`;
+> (2) the generated `MaestroDriverGrpc` lives in `maestro-app.apk`, so **both** apks must
+> be rebuilt (`copyMaestroAndroid` + `copyMaestroServer`), not just the server apk in Task 7.
+> iOS uses true multi-finger `XCSynthesizedEventRecord`; Harmony is single-pointer only
+> (pinch throws `UnsupportedOperationException`).
+
 **Reference patterns in the codebase (read these while implementing):**
 - Driver interface: `maestro-client/src/main/java/maestro/Driver.kt`
 - Capability enum: `maestro-client/src/main/java/maestro/Capability.kt`
