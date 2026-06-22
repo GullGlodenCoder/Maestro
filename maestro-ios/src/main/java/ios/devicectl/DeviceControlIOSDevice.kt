@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory
 import util.IOSLaunchArguments.toIOSLaunchArguments
 import util.LocalIOSDevice
 import xcuitest.api.DeviceInfo
+import xcuitest.api.GesturePointer
 import xcuitest.installer.LocalXCTestInstaller
 import java.io.InputStream
 
@@ -42,6 +43,10 @@ class DeviceControlIOSDevice(override val deviceId: String) : IOSDevice {
     }
 
     override fun scroll(xStart: Double, yStart: Double, xEnd: Double, yEnd: Double, duration: Double) {
+        TODO("Not yet implemented")
+    }
+
+    override fun performGesture(pointers: List<GesturePointer>) {
         TODO("Not yet implemented")
     }
 

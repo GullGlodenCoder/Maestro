@@ -37,6 +37,19 @@ final class EventRecord: NSObject {
         return add(path)
     }
 
+    /// Adds one finger's path from absolute-time keyframes (offset = seconds from gesture start).
+    /// The first keyframe is the touch-down; subsequent ones are timed moves; finally the finger lifts.
+    func addKeyframePath(_ keyframes: [(point: CGPoint, offset: TimeInterval)]) -> Self {
+        guard let first = keyframes.first else { return self }
+        var path = PointerEventPath.pathForTouch(at: first.point, offset: first.offset)
+        for keyframe in keyframes.dropFirst() {
+            path.offset = keyframe.offset
+            path.moveTo(point: keyframe.point)
+        }
+        path.liftUp()
+        return add(path)
+    }
+
     func add(_ path: PointerEventPath) -> Self {
         let selector = NSSelectorFromString("addPointerEventPath:")
         let imp = eventRecord.method(for: selector)

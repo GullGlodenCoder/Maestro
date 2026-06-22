@@ -179,6 +179,10 @@ class XCTestDriverClient(
         ))
     }
 
+    fun performGesture(pointers: List<GesturePointer>) {
+        executeJsonRequest("performGesture", PerformGestureRequest(pointers))
+    }
+
     fun setOrientation(orientation: String) {
         executeJsonRequest("setOrientation", SetOrientationRequest(orientation))
     }

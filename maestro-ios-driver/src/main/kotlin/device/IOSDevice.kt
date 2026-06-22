@@ -22,6 +22,7 @@ package device
 import com.github.michaelbull.result.Result
 import hierarchy.ViewHierarchy
 import xcuitest.api.DeviceInfo
+import xcuitest.api.GesturePointer
 import okio.Sink
 import java.io.InputStream
 
@@ -46,6 +47,11 @@ interface IOSDevice : AutoCloseable {
         yEnd: Double,
         duration: Double,
     )
+
+    /**
+     * Replays N timed pointer paths (multi-touch gesture primitive).
+     */
+    fun performGesture(pointers: List<GesturePointer>)
 
     /**
      * Inputs text into the currently focused element.

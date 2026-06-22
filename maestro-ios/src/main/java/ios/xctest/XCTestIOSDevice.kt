@@ -6,6 +6,7 @@ import hierarchy.ViewHierarchy
 import ios.IOSDeviceErrors
 import device.IOSScreenRecording
 import xcuitest.api.DeviceInfo
+import xcuitest.api.GesturePointer
 import maestro.utils.DepthTracker
 import maestro.utils.network.XCUITestServerError
 import okio.Sink
@@ -89,6 +90,12 @@ class XCTestIOSDevice(
                 endY = yEnd,
                 duration = duration
             )
+        }
+    }
+
+    override fun performGesture(pointers: List<GesturePointer>) {
+        execute {
+            client.performGesture(pointers)
         }
     }
 
