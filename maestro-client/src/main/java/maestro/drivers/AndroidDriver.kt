@@ -281,6 +281,33 @@ class AndroidDriver(
         }
     }
 
+    override fun performGesture(pointers: List<PointerPath>) {
+        metrics.measured("operation", mapOf("command" to "performGesture")) {
+            runDeviceCall("performGesture") {
+                blockingStubWithTimeout.performGesture(
+                    gestureRequest {
+                        this.pointers.addAll(
+                            pointers.map { pointer ->
+                                gesturePointer {
+                                    pointerId = pointer.pointerId
+                                    keyframes.addAll(
+                                        pointer.keyframes.map { frame ->
+                                            gestureKeyframe {
+                                                timeMs = frame.timeMs
+                                                x = frame.point.x
+                                                y = frame.point.y
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        )
+                    }
+                ) ?: throw IllegalStateException("performGesture response can't be null")
+            }
+        }
+    }
+
     override fun pressKey(code: KeyCode) {
         metrics.measured("operation", mapOf("command" to "pressKey")) {
             val intCode: Int = when (code) {
@@ -774,7 +801,8 @@ class AndroidDriver(
     override fun capabilities(): List<Capability> {
         return metrics.measured("operation", mapOf("command" to "capabilities")) {
             listOf(
-                Capability.FAST_HIERARCHY
+                Capability.FAST_HIERARCHY,
+                Capability.MULTITOUCH
             )
         }
     }
