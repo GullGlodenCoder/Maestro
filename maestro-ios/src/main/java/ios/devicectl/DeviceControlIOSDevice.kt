@@ -1,11 +1,13 @@
 package ios.devicectl
 
 import com.github.michaelbull.result.Result
+import com.github.michaelbull.result.runCatching
 import device.IOSDevice
 import device.IOSScreenRecording
 import hierarchy.ViewHierarchy
 import okio.Sink
 import org.slf4j.LoggerFactory
+import util.IOSLaunchArguments.toIOSLaunchArguments
 import util.LocalIOSDevice
 import xcuitest.api.DeviceInfo
 import xcuitest.installer.LocalXCTestInstaller
@@ -48,7 +50,7 @@ class DeviceControlIOSDevice(override val deviceId: String) : IOSDevice {
     }
 
     override fun install(stream: InputStream) {
-        TODO("Not yet implemented")
+        localIOSDevice.install(deviceId, stream)
     }
 
     override fun uninstall(id: String) {
@@ -56,15 +58,21 @@ class DeviceControlIOSDevice(override val deviceId: String) : IOSDevice {
     }
 
     override fun clearAppState(id: String) {
-        TODO("Not yet implemented")
+        throw UnsupportedOperationException(
+            "clearState is not supported on a physical iOS device — devicectl exposes no data-clear " +
+                "verb. Uninstall and reinstall the app to reset its state, or run this flow on a Simulator."
+        )
     }
 
     override fun clearKeychain(): Result<Unit, Throwable> {
-        TODO("Not yet implemented")
+        throw UnsupportedOperationException(
+            "clearKeychain is not supported on a physical iOS device — there is no public tool to reset " +
+                "another app's keychain. Reinstalling the app clears its keychain items."
+        )
     }
 
     override fun launch(id: String, launchArguments: Map<String, Any>) {
-        TODO("Not yet implemented")
+        localIOSDevice.launch(deviceId, id, launchArguments.toIOSLaunchArguments())
     }
 
     override fun stop(id: String) {
@@ -76,7 +84,9 @@ class DeviceControlIOSDevice(override val deviceId: String) : IOSDevice {
     }
 
     override fun openLink(link: String): Result<Unit, Throwable> {
-        TODO("Not yet implemented")
+        return runCatching {
+            localIOSDevice.openLink(deviceId, link)
+        }
     }
 
     override fun takeScreenshot(out: Sink, compressed: Boolean) {
@@ -84,11 +94,17 @@ class DeviceControlIOSDevice(override val deviceId: String) : IOSDevice {
     }
 
     override fun startScreenRecording(out: Sink): IOSScreenRecording {
-        TODO("Not yet implemented")
+        throw UnsupportedOperationException(
+            "Screen recording is not supported on a physical iOS device via devicectl. Record the screen " +
+                "with QuickTime Player (File → New Movie Recording → select the device), or use a Simulator."
+        )
     }
 
     override fun setLocation(latitude: Double, longitude: Double): Result<Unit, Throwable> {
-        TODO("Not yet implemented")
+        throw UnsupportedOperationException(
+            "setLocation is not supported on a physical iOS device — Apple exposes no tool to inject a mock " +
+                "GPS location. Use the iOS Simulator, or a debug build that reads a location from a launch argument."
+        )
     }
 
     override fun setOrientation(orientation: String) {
@@ -104,7 +120,13 @@ class DeviceControlIOSDevice(override val deviceId: String) : IOSDevice {
     }
 
     override fun setPermissions(id: String, permissions: Map<String, String>) {
-        /* noop */
+        // No `simctl privacy` equivalent exists for physical devices; this is a deliberate no-op.
+        if (permissions.isNotEmpty()) {
+            logger.warn(
+                "setPermissions has no effect on a physical iOS device — handle the system permission " +
+                    "dialog in your flow with `tapOn` (e.g. \"Allow While Using App\")."
+            )
+        }
     }
 
     override fun pressKey(name: String) {
@@ -120,7 +142,10 @@ class DeviceControlIOSDevice(override val deviceId: String) : IOSDevice {
     }
 
     override fun addMedia(path: String) {
-        TODO("Not yet implemented")
+        throw UnsupportedOperationException(
+            "addMedia is not supported on a physical iOS device — there is no public tool to inject media " +
+                "into the photo library. Add media manually (AirDrop/Finder), or run this flow on a Simulator."
+        )
     }
 
     override fun close() {
