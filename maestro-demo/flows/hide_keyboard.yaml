@@ -8,7 +8,10 @@ appId: dev.maestro.demo
     timeout: 15000
 - tapOn: "Input"
 - tapOn: { id: "input__field" }
-- inputText: "test"
+- extendedWaitUntil:
+    visible: "Keyboard: shown"
+    timeout: 5000
+- assertVisible: "Keyboard: shown"    # proves show-detection fired (kb__state was "Keyboard: ?")
 - hideKeyboard
-- assertVisible: "Keyboard: hidden"
+- assertVisible: "Keyboard: hidden"   # proves hide-detection fired
 - takeScreenshot: /tmp/maestro-demo/hide_keyboard

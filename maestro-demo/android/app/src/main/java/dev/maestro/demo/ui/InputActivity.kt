@@ -16,30 +16,35 @@ class InputActivity : BaseCapabilityActivity() {
     private lateinit var inputField: EditText
     private lateinit var clipField: EditText
     private lateinit var kbState: TextView
+    private lateinit var inputEcho: TextView
 
-    // Tracks whether the user has interacted (typed/pasted) so keyboard-hide
-    // events don't overwrite "You typed: …" / "Pasted: …" results unless we're
-    // in explicit hide-keyboard mode (kbFocused=true, then keyboard goes away).
+    // Tracks whether the keyboard was shown so hide events are non-spurious.
     private var kbWasShown = false
+
+    // Stored so we can remove it in onDestroy (fix listener leak).
+    private var globalLayoutListener: ViewTreeObserver.OnGlobalLayoutListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val v = setContentArea(R.layout.cap_input)
 
         inputField = v.findViewById(R.id.input__field)
-        clipField = v.findViewById(R.id.clip__field)
-        kbState = v.findViewById(R.id.kb__state)
+        clipField  = v.findViewById(R.id.clip__field)
+        kbState    = v.findViewById(R.id.kb__state)
+        inputEcho  = v.findViewById(R.id.input__echo)
 
-        // Echo typed text into result__text as "You typed: <text>"
+        // Echo typed text into both result__text and input__echo.
         inputField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
-                setResult("You typed: ${s.toString()}")
+                val typed = "You typed: ${s.toString()}"
+                setResult(typed)
+                inputEcho.text = typed
             }
         })
 
-        // Watch clip__field for pasted content
+        // Watch clip__field for pasted content.
         clipField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -51,25 +56,26 @@ class InputActivity : BaseCapabilityActivity() {
             }
         })
 
-        // Detect keyboard show/hide via WindowInsets (reliable on API 30+)
         val rootView = v.rootView ?: v
+
+        // Detect keyboard show/hide via WindowInsets (reliable on API 30+).
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
             val imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
-            val stateText = if (imeVisible) "Keyboard: shown" else "Keyboard: hidden"
-            kbState.text = stateText
             if (imeVisible) {
+                kbState.text = "Keyboard: shown"
                 kbWasShown = true
             } else if (kbWasShown) {
                 // Keyboard was shown and is now hidden — explicit hide event.
-                // Update result to keyboard state (this is what hide_keyboard flow asserts).
-                setResult("Keyboard: hidden")
+                kbState.text = "Keyboard: hidden"
                 kbWasShown = false
             }
+            // When imeVisible==false and kbWasShown==false (initial layout pass),
+            // we leave kbState at its neutral "Keyboard: ?" value.
             insets
         }
 
-        // ViewTreeObserver fallback for devices where WindowInsets don't fire reliably
-        rootView.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+        // ViewTreeObserver fallback for devices where WindowInsets don't fire reliably.
+        val listener = object : ViewTreeObserver.OnGlobalLayoutListener {
             private var lastKbVisible: Boolean? = null
             override fun onGlobalLayout() {
                 val insets = ViewCompat.getRootWindowInsets(rootView)
@@ -77,25 +83,39 @@ class InputActivity : BaseCapabilityActivity() {
                 if (imeVisible == lastKbVisible) return
                 val prev = lastKbVisible
                 lastKbVisible = imeVisible
-                kbState.text = if (imeVisible) "Keyboard: shown" else "Keyboard: hidden"
                 if (imeVisible) {
+                    kbState.text = "Keyboard: shown"
                     kbWasShown = true
                 } else if (prev == true) {
-                    // Transitioned from shown→hidden after user interaction
-                    setResult("Keyboard: hidden")
+                    // Transitioned from shown→hidden after user interaction.
+                    kbState.text = "Keyboard: hidden"
                     kbWasShown = false
                 }
-                // prev == null means initial layout — don't update result
+                // prev == null means initial layout — leave kbState neutral.
             }
-        })
+        }
+        globalLayoutListener = listener
+        rootView.viewTreeObserver.addOnGlobalLayoutListener(listener)
 
         setResult("You typed: ")
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // Remove the layout listener to prevent a leak.
+        globalLayoutListener?.let { listener ->
+            val rootView = window?.decorView?.rootView
+            rootView?.viewTreeObserver?.removeOnGlobalLayoutListener(listener)
+        }
+        globalLayoutListener = null
     }
 
     override fun onReset() {
         kbWasShown = false
         inputField.text.clear()
         clipField.text.clear()
+        inputEcho.text = "You typed: "
+        kbState.text = "Keyboard: ?"
         setResult("You typed: ")
     }
 }

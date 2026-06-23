@@ -46,13 +46,22 @@
         android:imeOptions="actionDone"
         android:singleLine="true" />
 
-    <!-- Keyboard state indicator -->
+    <!-- Result echo: typed text -->
+    <TextView
+        android:id="@+id/input__echo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="You typed: "
+        android:layout_marginTop="12dp"
+        android:textSize="14sp" />
+
+    <!-- Keyboard state indicator (neutral until IME fires) -->
     <TextView
         android:id="@+id/kb__state"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Keyboard: hidden"
-        android:layout_marginTop="12dp"
+        android:text="Keyboard: ?"
+        android:layout_marginTop="8dp"
         android:textSize="14sp" />
 
 </LinearLayout>

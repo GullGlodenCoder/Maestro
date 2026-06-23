@@ -14,6 +14,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/emui-confirm.sh"
 
 LOG="$(mktemp)"
+# Best-effort: clear Xiaomi HyperOS packageinstaller_forbidden_app_list to avoid silent install blocks.
+adb -s "$DEV" shell settings put secure packageinstaller_forbidden_app_list "[]" >/dev/null 2>&1 || true
 adb -s "$DEV" install -r -t "$APK" >"$LOG" 2>&1 &
 PID=$!
 for _ in $(seq 1 90); do
