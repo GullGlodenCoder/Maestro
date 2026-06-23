@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <application android:label="@string/app_name" android:theme="@style/AppTheme"
         android:enableOnBackInvokedCallback="true">
         <activity android:name=".MainActivity" android:exported="true">
@@ -27,6 +28,7 @@
         <activity android:name=".ui.LifecycleActivity" android:exported="true" android:label="AppLifecycle" />
         <activity android:name=".ui.AssertVisibleActivity" android:exported="true" android:label="AssertVisible" />
         <activity android:name=".ui.WaitActivity" android:exported="true" android:label="Wait" />
+        <activity android:name=".ui.DeviceStatusActivity" android:exported="true" android:label="Device" android:configChanges="orientation|screenSize" />
         <activity android:name=".ui.OpenLinkActivity" android:exported="true" android:label="OpenLink">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -1,0 +1,22 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      text: "Device"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Device"
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      text: "Orientation: landscape"
+    timeout: 5000
+- assertVisible: "Orientation: landscape"
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible:
+      text: "Orientation: portrait"
+    timeout: 5000
+- assertVisible: "Orientation: portrait"
+- takeScreenshot: /tmp/maestro-demo/orientation

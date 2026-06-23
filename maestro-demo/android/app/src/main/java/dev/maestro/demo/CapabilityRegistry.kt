@@ -18,6 +18,7 @@ import dev.maestro.demo.ui.LifecycleActivity
 import dev.maestro.demo.ui.OpenLinkActivity
 import dev.maestro.demo.ui.AssertVisibleActivity
 import dev.maestro.demo.ui.WaitActivity
+import dev.maestro.demo.ui.DeviceStatusActivity
 
 object CapabilityRegistry {
     val all: List<Capability> = listOf(
@@ -39,5 +40,6 @@ object CapabilityRegistry {
         Capability("openlink", "OpenLink", "Nav", OpenLinkActivity::class.java),
         Capability("assertvisible", "AssertVisible", "Assert", AssertVisibleActivity::class.java),
         Capability("wait", "Wait", "Assert", WaitActivity::class.java),
+        Capability("device", "Device", "System", DeviceStatusActivity::class.java),
     )
 }

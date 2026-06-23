@@ -1,0 +1,22 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      text: "Device"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Device"
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible:
+      text: "AirplaneMode: ON"
+    timeout: 5000
+- assertVisible: "AirplaneMode: ON"
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible:
+      text: "AirplaneMode: OFF"
+    timeout: 5000
+- assertVisible: "AirplaneMode: OFF"
+- takeScreenshot: /tmp/maestro-demo/device_status
