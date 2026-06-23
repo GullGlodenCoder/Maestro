@@ -1,0 +1,8 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "PullToRefresh"
+- assertVisible: "Refreshed: 0"
+- pullToRefresh: { on: { id: "pull__list" } }
+- assertVisible: "Refreshed: 1"
+- takeScreenshot: /tmp/maestro-demo/pull

@@ -16,5 +16,7 @@
         <activity android:name=".ui.PinchActivity" android:exported="true" android:label="Pinch" />
         <activity android:name=".ui.DragAndDropActivity" android:exported="true" android:label="DragAndDrop" />
         <activity android:name=".ui.EdgeSwipeActivity" android:exported="true" android:label="EdgeSwipe" />
+        <activity android:name=".ui.PullToRefreshActivity" android:exported="true" android:label="PullToRefresh" />
+        <activity android:name=".ui.SwipeRowActionActivity" android:exported="true" android:label="SwipeRowAction" />
     </application>
 </manifest>

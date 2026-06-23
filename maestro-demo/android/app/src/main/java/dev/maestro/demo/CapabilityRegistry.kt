@@ -9,6 +9,8 @@ import dev.maestro.demo.ui.ScrollUntilVisibleActivity
 import dev.maestro.demo.ui.PinchActivity
 import dev.maestro.demo.ui.DragAndDropActivity
 import dev.maestro.demo.ui.EdgeSwipeActivity
+import dev.maestro.demo.ui.PullToRefreshActivity
+import dev.maestro.demo.ui.SwipeRowActionActivity
 
 object CapabilityRegistry {
     val all: List<Capability> = listOf(
@@ -21,5 +23,7 @@ object CapabilityRegistry {
         Capability("pinch", "Pinch", "Gesture", PinchActivity::class.java),
         Capability("draganddrop", "DragAndDrop", "Gesture", DragAndDropActivity::class.java),
         Capability("edgeswipe", "EdgeSwipe", "Gesture", EdgeSwipeActivity::class.java),
+        Capability("pulltorefresh", "PullToRefresh", "List", PullToRefreshActivity::class.java),
+        Capability("swiperowaction", "SwipeRowAction", "List", SwipeRowActionActivity::class.java),
     )
 }
