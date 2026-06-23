@@ -1,0 +1,9 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "Scroll"
+- assertVisible: "Item 0"
+- assertVisible: "Top: 0"
+- scroll
+- assertNotVisible: "Item 0"
+- takeScreenshot: /tmp/maestro-demo-ios/scroll
