@@ -22,6 +22,10 @@ import dev.maestro.demo.R
 
 class DeviceStatusActivity : BaseCapabilityActivity() {
 
+    companion object {
+        private const val REQ_FINE_LOCATION = 1001
+    }
+
     private lateinit var orientView: TextView
     private lateinit var locView: TextView
     private lateinit var permView: TextView
@@ -30,11 +34,12 @@ class DeviceStatusActivity : BaseCapabilityActivity() {
 
     private var locationManager: LocationManager? = null
 
+    // Fix 2: activity-level lastRotation so onReset() can reset it.
     // Poll USER_ROTATION every 200 ms so the label updates promptly even on OEM ROMs
     // (HyperOS/Android 16) where onConfigurationChanged fires late or not at all.
+    private var lastRotation = -1
     private val orientHandler = Handler(Looper.getMainLooper())
     private val orientPoller = object : Runnable {
-        private var lastRotation = -1
         override fun run() {
             val rot = Settings.System.getInt(contentResolver, Settings.System.USER_ROTATION, 0)
             if (rot != lastRotation) {
@@ -58,7 +63,7 @@ class DeviceStatusActivity : BaseCapabilityActivity() {
         override fun onLocationChanged(location: Location) {
             locView.text = "Location: %.4f, %.4f".format(location.latitude, location.longitude)
         }
-        @Deprecated("Deprecated in API level 29")
+        @Suppress("OVERRIDE_DEPRECATION")
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
         override fun onProviderEnabled(provider: String) {}
         override fun onProviderDisabled(provider: String) {}
@@ -121,10 +126,9 @@ class DeviceStatusActivity : BaseCapabilityActivity() {
     }
 
     private fun updateProxy() {
-        val host = System.getProperty("http.proxyHost")
-        val port = System.getProperty("http.proxyPort")
-        proxyView.text = if (!host.isNullOrBlank()) {
-            "Proxy: $host:$port"
+        val proxyVal = Settings.Global.getString(contentResolver, Settings.Global.HTTP_PROXY)
+        proxyView.text = if (!proxyVal.isNullOrBlank()) {
+            "Proxy: $proxyVal"
         } else {
             "Proxy: none"
         }
@@ -143,21 +147,41 @@ class DeviceStatusActivity : BaseCapabilityActivity() {
             ActivityCompat.requestPermissions(
                 this,
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
-                1001
+                REQ_FINE_LOCATION
             )
             return
         }
+        locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+        // Register on GPS_PROVIDER first; also register NETWORK_PROVIDER so Maestro's
+        // mock location injection (which may arrive on either provider) is received.
         try {
-            locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
             locationManager?.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER,
                 0L,
                 0f,
                 locationListener
             )
-        } catch (e: Exception) {
-            locView.text = "Location: error"
-        }
+        } catch (e: Exception) { /* GPS not available on this device/config */ }
+        try {
+            locationManager?.requestLocationUpdates(
+                LocationManager.NETWORK_PROVIDER,
+                0L,
+                0f,
+                locationListener
+            )
+        } catch (e: Exception) { /* NETWORK provider not available */ }
+        // Also register on any other enabled providers (covers passive/fused mocks)
+        try {
+            locationManager?.allProviders?.forEach { provider ->
+                if (provider != LocationManager.GPS_PROVIDER &&
+                    provider != LocationManager.NETWORK_PROVIDER &&
+                    locationManager?.isProviderEnabled(provider) == true) {
+                    try {
+                        locationManager?.requestLocationUpdates(provider, 0L, 0f, locationListener)
+                    } catch (e: Exception) { /* skip */ }
+                }
+            }
+        } catch (e: Exception) { /* ignore */ }
     }
 
     override fun onRequestPermissionsResult(
@@ -166,7 +190,7 @@ class DeviceStatusActivity : BaseCapabilityActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1001) {
+        if (requestCode == REQ_FINE_LOCATION) {
             updatePermissions()
             updateLocation()
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
@@ -181,6 +205,7 @@ class DeviceStatusActivity : BaseCapabilityActivity() {
     }
 
     override fun onReset() {
+        lastRotation = -1   // Fix 2: force re-emit on next poll cycle
         initAllStates()
     }
 
