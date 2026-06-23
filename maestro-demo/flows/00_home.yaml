@@ -1,0 +1,6 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- assertVisible: "Maestro Capability Demo"
+- assertVisible: "Tap"
+- takeScreenshot: /tmp/maestro-demo/00_home
