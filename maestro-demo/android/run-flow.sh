@@ -51,43 +51,26 @@ fi
 # Clear any stale port-forward and start the demo app cold.
 adb -s "$DEV" forward --remove-all >/dev/null 2>&1 || true
 adb -s "$DEV" shell am force-stop "$APP_ID" >/dev/null 2>&1 || true
-# Kill any stale driver processes so the driver can start fresh on port 7001.
-# Note: the gRPC server lives in dev.mobile.maestro (NOT dev.mobile.maestro.test);
-# force-stopping only .test leaves the old driver holding port 7001, causing the
-# next am instrument to fail silently when it can't bind 7001.
-adb -s "$DEV" shell am force-stop dev.mobile.maestro >/dev/null 2>&1 || true
-adb -s "$DEV" shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1 || true
-# Wait for TCP sockets to fully close after force-stop: the gRPC connection
-# teardown leaves the port in FIN_WAIT2/TIME_WAIT for several seconds. Without
-# this wait, dadb.open("tcp:7001") fails even after the new driver starts because
-# ADB daemon sees the stale socket. Poll until port 7001 is gone from tcp6, then
-# add a 2s safety margin (up to 10s total).
-PORT_CLEAR=0
-for _ in $(seq 1 10); do
-  COUNT=$(adb -s "$DEV" shell "cat /proc/net/tcp6 2>/dev/null | grep -c '1B59'" 2>/dev/null | tr -d '[:space:]')
-  if [ "${COUNT:-1}" = "0" ]; then PORT_CLEAR=1; break; fi
-  sleep 1
-done
-[ "$PORT_CLEAR" = "0" ] && echo "WARN: port 7001 still in tcp6 after 10s" >&2
-sleep 2  # 2s safety margin after port clears
 
-# Source the shared EMUI confirm helper (taps "继续安装|安装|继续|Install|Continue|INSTALL").
-# shellcheck source=emui-confirm.sh
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# shellcheck disable=SC1091
-. "$SCRIPT_DIR/emui-confirm.sh"
+# On Xiaomi HyperOS (and Android 10+ gesture-nav in general) the system claims a ~20dp
+# zone on the left/right screen edges for back gestures via a transparent overlay window
+# (GestureStubLeft/Right). This overlay intercepts touches at x=0 before they reach the
+# app, including UiAutomation-injected events — making Maestro's `edgeSwipe from LEFT`
+# land in the system gesture handler instead of the demo app. systemGestureExclusionRects
+# has no effect on this system-level overlay.
+#
+# Fix: if the device is in gesture-nav mode (navigation_mode=2), temporarily switch to
+# 3-button nav (navigation_mode=0) for the duration of the flow. This disables the edge
+# stub windows so left/right edge touches reach the app. We restore the original mode on
+# exit regardless of pass/fail.
+ORIG_NAV_MODE="$(adb -s "$DEV" shell settings get secure navigation_mode 2>/dev/null | tr -d '[:space:]')"
+if [ "${ORIG_NAV_MODE}" = "2" ]; then
+  adb -s "$DEV" shell settings put secure navigation_mode 0 >/dev/null 2>&1 || true
+else
+  ORIG_NAV_MODE=""
+fi
 
-# Background: auto-confirm EMUI "继续安装" dialogs that appear when Maestro
-# installs/reinstalls its driver APK. Without this the driver install stalls.
-(
-  for _ in $(seq 1 120); do
-    emui_confirm_once "$DEV" /sdcard/ui_keeper.xml
-    sleep 1
-  done
-) >/dev/null 2>&1 &
-INSTALLER=$!
-
-# Background foreground-keeper: re-foreground the app whenever EMUI evicts it.
+# Background foreground-keeper: re-foreground the app whenever the ROM evicts it.
 (
   for _ in $(seq 1 120); do
     fg="$(adb -s "$DEV" shell dumpsys activity activities 2>/dev/null \
@@ -98,35 +81,33 @@ INSTALLER=$!
   done
 ) >/dev/null 2>&1 &
 KEEPER=$!
-trap 'kill "$KEEPER" "$INSTALLER" 2>/dev/null' EXIT
+_restore_nav() {
+  kill "$KEEPER" 2>/dev/null
+  [ -n "${ORIG_NAV_MODE:-}" ] && adb -s "$DEV" shell settings put secure navigation_mode "$ORIG_NAV_MODE" >/dev/null 2>&1 || true
+}
+trap '_restore_nav' EXIT
 
 sleep 0.5
 # Use --no-reinstall-driver (NOT --reinstall-driver=false). The flag is a picocli
 # `negatable=true` boolean: only the `--no-` form negates it. `--reinstall-driver=false`
 # silently parses to TRUE, which uninstalls+reinstalls dev.mobile.maestro(.test) on EVERY
-# run (slow + EMUI install-dialog churn). Verified on AKC7N18320011327: with the `=false`
+# run (slow + install-dialog churn). Verified on AKC7N18320011327: with the `=false`
 # form the driver's lastUpdateTime advanced every run; with `--no-reinstall-driver` it does not.
-#
-# --driver-host-port 7001: 7001 is maestro's driver default; safe because we force-stop
-# any prior driver above. Pin it so dadb can connect via ADB socket forwarding — EMUI
-# blocks direct raw TCP connections to the device from a random OS-assigned port.
 RUNFLOW_LOG="$(mktemp /tmp/maestro-runflow.XXXXXX)"
-maestro --device "$DEV" test --no-reinstall-driver --driver-host-port 7001 "$@" "$FLOW" 2>&1 | tee "$RUNFLOW_LOG"
+maestro --device "$DEV" test --no-reinstall-driver "$@" "$FLOW" 2>&1 | tee "$RUNFLOW_LOG"
 rc=${PIPESTATUS[0]}
 
-# EMUI occasionally kills `am instrument` before port 7001 binds, causing
-# AndroidDriverTimeoutException. Retry once ONLY for that specific failure signature,
-# after a fresh kill + longer wait. Genuine assertion failures must NOT retry.
+# On HyperOS (and some other OEM ROMs) the driver occasionally fails to start up in
+# time (AndroidDriverTimeoutException). Retry once ONLY for that specific failure
+# signature. Genuine assertion failures must NOT retry.
 if [ "$rc" -ne 0 ] && grep -qiE "DriverTimeout|did not start up|AndroidDriverTimeoutException" "$RUNFLOW_LOG"; then
-  echo ">>> Driver startup timeout detected (rc=$rc); retrying after fresh driver kill..." >&2
-  adb -s "$DEV" shell am force-stop dev.mobile.maestro >/dev/null 2>&1 || true
-  adb -s "$DEV" shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1 || true
+  echo ">>> Driver startup timeout detected (rc=$rc); retrying..." >&2
   sleep 10
-  maestro --device "$DEV" test --no-reinstall-driver --driver-host-port 7001 "$@" "$FLOW"
+  maestro --device "$DEV" test --no-reinstall-driver "$@" "$FLOW"
   rc=$?
 fi
 
 rm -f "$RUNFLOW_LOG"
-kill "$KEEPER" "$INSTALLER" 2>/dev/null
 trap - EXIT
+_restore_nav
 exit $rc
