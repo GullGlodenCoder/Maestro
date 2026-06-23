@@ -1,0 +1,31 @@
+name: MaestroDemo
+options:
+  bundleIdPrefix: dev.maestro
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  MaestroDemo:
+    type: application
+    platform: iOS
+    sources:
+      - path: MaestroDemo
+    info:
+      path: MaestroDemo/Info.plist
+      properties:
+        CFBundleDisplayName: Maestro Capability Demo
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.maestro.demo
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
