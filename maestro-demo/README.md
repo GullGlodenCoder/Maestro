@@ -155,7 +155,7 @@ All 24 flows map to 19 registered capabilities (some capabilities share a screen
 | 13 | PressKey | PressKey | `presskey` | `key__field`, `key__last` | `press_key.yaml` | |
 | 14 | Back (navigation) | Back | `back` | `nav__depth`, `nav__go_child` | `back.yaml` | |
 | 15 | AppLifecycle | AppLifecycle | `lifecycle` | `result__text` | `app_lifecycle.yaml` | Uses `clearState: true` |
-| 16 | OpenLink (deep link) | OpenLink | `openlink` | `link__state` | `open_link.yaml` | |
+| 16 | OpenLink (deep link) | OpenLink | `openlink` | `link__landing` → `result__text` | `open_link.yaml` | |
 | 17 | AssertVisible | AssertVisible | `assertvisible` | `vis__target`, `vis__toggle` | `assert_visible.yaml` | Also tests `assertNotVisible` |
 | 18 | Wait | Wait | `wait` | `wait__start`, `wait__done` | `wait.yaml` | Uses `extendedWaitUntil` |
 | 19 | Device (status) | Device | `device` | `orient__state`, `loc__state`, `air__state`, `perm__state`, `proxy__state` | `device_status.yaml` | `setLocation` assert omitted (HyperOS carve-out); airplane mode asserted |
