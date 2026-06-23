@@ -1,0 +1,6 @@
+appId: dev.maestro.demo
+---
+- openLink: "maestrodemo://landing"
+- assertVisible:
+    id: "link__landing"
+- takeScreenshot: /tmp/maestro-demo/open_link

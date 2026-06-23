@@ -21,5 +21,17 @@
         <activity android:name=".ui.SwipeRowActionActivity" android:exported="true" android:label="SwipeRowAction" />
         <activity android:name=".ui.InputActivity" android:exported="true" android:label="Input"
             android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.PressKeyActivity" android:exported="true" android:label="PressKey" />
+        <activity android:name=".ui.BackActivity" android:exported="true" android:label="Back" />
+        <activity android:name=".ui.BackChildActivity" android:exported="false" android:label="Back Level 2" />
+        <activity android:name=".ui.LifecycleActivity" android:exported="true" android:label="AppLifecycle" />
+        <activity android:name=".ui.OpenLinkActivity" android:exported="true" android:label="OpenLink">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="maestrodemo" android:host="landing" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

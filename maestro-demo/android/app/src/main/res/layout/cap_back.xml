@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="8dp">
+
+    <TextView
+        android:id="@+id/nav__depth"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Depth: 1"
+        android:textSize="18sp"
+        android:textColor="#0066CC"
+        android:layout_marginBottom="16dp" />
+
+    <Button
+        android:id="@+id/nav__go_child"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Go to Level 2" />
+
+</LinearLayout>

@@ -1,0 +1,21 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      text: "Back"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Back"
+- assertVisible:
+    id: "nav__depth"
+    text: "Depth: 1"
+- tapOn: { id: "nav__go_child" }
+- assertVisible:
+    id: "nav__depth"
+    text: "Depth: 2"
+- back
+- assertVisible:
+    id: "nav__depth"
+    text: "Depth: 1"
+- takeScreenshot: /tmp/maestro-demo/back

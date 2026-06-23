@@ -1,0 +1,23 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      text: "AppLifecycle"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "AppLifecycle"
+- assertVisible:
+    id: "life__counter"
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element:
+      text: "AppLifecycle"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "AppLifecycle"
+- assertVisible:
+    id: "life__counter"
+    text: "Launches: 1"
+- takeScreenshot: /tmp/maestro-demo/app_lifecycle

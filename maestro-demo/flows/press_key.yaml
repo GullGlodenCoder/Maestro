@@ -1,0 +1,14 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      text: "PressKey"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "PressKey"
+- pressKey: Enter
+- assertVisible:
+    id: "key__last"
+    text: "Key: ENTER"
+- takeScreenshot: /tmp/maestro-demo/press_key
