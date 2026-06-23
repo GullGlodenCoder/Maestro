@@ -19,14 +19,17 @@ class SwipeRowActionActivity : BaseCapabilityActivity() {
 
         setResult("Swipe row left to reveal action")
 
+        // Density-aware threshold (~150dp regardless of screen density)
+        val threshold = (150 * resources.displayMetrics.density).toInt()
+
         // Primary: scroll-change listener (fires when HorizontalScrollView scrolls via any mechanism)
         hsv.setOnScrollChangeListener { _, scrollX, _, _, _ ->
-            if (scrollX > 150) {
+            if (scrollX > threshold) {
                 setResult("Action revealed")
             }
         }
 
-        // Fallback: touch listener tracking cumulative horizontal displacement past 150dp.
+        // Fallback: touch listener tracking cumulative horizontal displacement past ~150dp.
         // Maestro's swipeRowAction may inject motion events that move child views directly
         // without triggering the scroll-change callback on EMUI. We track ACTION_MOVE
         // displacement to cover that path.
@@ -42,7 +45,7 @@ class SwipeRowActionActivity : BaseCapabilityActivity() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dX = touchStartX - event.rawX // positive = leftward drag
-                    if (!actionRevealed && dX > 150) {
+                    if (!actionRevealed && dX > threshold) {
                         actionRevealed = true
                         setResult("Action revealed")
                     }
