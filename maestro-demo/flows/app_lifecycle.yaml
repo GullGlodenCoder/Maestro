@@ -1,14 +1,6 @@
 appId: dev.maestro.demo
 ---
-- launchApp
-- scrollUntilVisible:
-    element:
-      text: "AppLifecycle"
-    direction: DOWN
-    timeout: 15000
-- tapOn: "AppLifecycle"
-- assertVisible:
-    id: "life__counter"
+# Start clean so the counter is at a known zero, making every subsequent assert deterministic.
 - launchApp:
     clearState: true
 - scrollUntilVisible:
@@ -18,6 +10,23 @@ appId: dev.maestro.demo
     timeout: 15000
 - tapOn: "AppLifecycle"
 - assertVisible:
-    id: "life__counter"
+    id: "result__text"
+    text: "Launches: 1"
+- back
+- tapOn: "AppLifecycle"
+- assertVisible:
+    id: "result__text"
+    text: "Launches: 2"
+# clearState wipes SharedPreferences — counter must restart from 1.
+- launchApp:
+    clearState: true
+- scrollUntilVisible:
+    element:
+      text: "AppLifecycle"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "AppLifecycle"
+- assertVisible:
+    id: "result__text"
     text: "Launches: 1"
 - takeScreenshot: /tmp/maestro-demo/app_lifecycle

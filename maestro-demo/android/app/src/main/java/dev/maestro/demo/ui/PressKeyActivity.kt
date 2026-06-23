@@ -27,6 +27,9 @@ class PressKeyActivity : BaseCapabilityActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val name = KeyEvent.keyCodeToString(event.keyCode).removePrefix("KEYCODE_")
+        // BACK is intentionally not recorded: the activity finishes on BACK, so any
+        // written result can't be asserted. Let it fall through to the system immediately.
+        if (name == "BACK") return super.dispatchKeyEvent(event)
         // Record on both DOWN and UP: Maestro's UiAutomation intercepts ACTION_DOWN on
         // HyperOS/Android 16, delivering only ACTION_UP to the app window. Recording on
         // UP ensures the event is always captured. If DOWN also arrives it harmlessly
@@ -34,7 +37,7 @@ class PressKeyActivity : BaseCapabilityActivity() {
         // don't handle ENTER as a click and revert the result via onReset().
         if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP) {
             recordKey(name)
-            if (name != "BACK") return true
+            return true
         }
         return super.dispatchKeyEvent(event)
     }
