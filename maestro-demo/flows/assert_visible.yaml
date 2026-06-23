@@ -1,0 +1,16 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      text: "AssertVisible"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "AssertVisible"
+- assertNotVisible:
+    id: "vis__target"
+- tapOn:
+    id: "vis__toggle"
+- assertVisible:
+    id: "vis__target"
+- takeScreenshot: /tmp/maestro-demo/assert

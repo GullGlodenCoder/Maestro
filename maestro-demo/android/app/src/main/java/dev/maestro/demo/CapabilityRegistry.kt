@@ -16,6 +16,8 @@ import dev.maestro.demo.ui.PressKeyActivity
 import dev.maestro.demo.ui.BackActivity
 import dev.maestro.demo.ui.LifecycleActivity
 import dev.maestro.demo.ui.OpenLinkActivity
+import dev.maestro.demo.ui.AssertVisibleActivity
+import dev.maestro.demo.ui.WaitActivity
 
 object CapabilityRegistry {
     val all: List<Capability> = listOf(
@@ -35,5 +37,7 @@ object CapabilityRegistry {
         Capability("back", "Back", "Nav", BackActivity::class.java),
         Capability("lifecycle", "AppLifecycle", "Nav", LifecycleActivity::class.java),
         Capability("openlink", "OpenLink", "Nav", OpenLinkActivity::class.java),
+        Capability("assertvisible", "AssertVisible", "Assert", AssertVisibleActivity::class.java),
+        Capability("wait", "Wait", "Assert", WaitActivity::class.java),
     )
 }
