@@ -32,7 +32,7 @@ adb -s "$DEV" shell am force-stop "$APP_ID" >/dev/null 2>&1 || true
 (
   for _ in $(seq 1 120); do
     fg="$(adb -s "$DEV" shell dumpsys activity activities 2>/dev/null \
-          | grep -m1 -iE 'mResumedActivity' | grep -oE "$APP_ID")"
+          | grep -m1 -iE 'mResumedActivity' | grep -oF "$APP_ID")"
     [ -z "$fg" ] && adb -s "$DEV" shell monkey -p "$APP_ID" \
           -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
     sleep 0.8
@@ -42,7 +42,7 @@ KEEPER=$!
 trap 'kill "$KEEPER" 2>/dev/null' EXIT
 
 sleep 0.5
-maestro --device "$DEV" test --reinstall-driver=false "$FLOW" "$@"
+maestro --device "$DEV" test --reinstall-driver=false "$@" "$FLOW"
 rc=$?
 
 kill "$KEEPER" 2>/dev/null
