@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
-# run-flow.sh <flow.yaml> [extra maestro args] — run a Maestro flow on the Huawei test
-# device, working around an EMUI (EMUI 13 / Android 10) quirk on this hardware:
+# run-flow.sh <flow.yaml> [extra maestro args] — run a Maestro flow on the connected
+# Android device, working around a launch-path quirk seen on aggressive OEM ROMs:
 #
 #   Maestro's `launchApp` issues a background activity start from the driver UID
-#   (dev.mobile.maestro). EMUI's HwActivityTaskManagerServiceEx intercepts that start
-#   (logcat: "shouldIntercept start, isNeedIntercept = true ... result: 102"), so the
-#   app's Activity is created but NOT brought to the foreground — the launcher stays on
-#   top. Maestro then asserts against the launcher window. (The launcher even has an icon
-#   labelled "Maestro Capability Demo", which makes the first assert falsely pass while
-#   the real screen content is missing.)
+#   (dev.mobile.maestro). On Huawei EMUI 13 (HwActivityTaskManagerServiceEx intercepts:
+#   "isNeedIntercept = true ... result: 102") AND on Xiaomi HyperOS / Android 16, the
+#   app's Activity is created but NOT brought to the foreground in time — the launcher
+#   stays on top and Maestro asserts against it. (The launcher even has an icon labelled
+#   "Maestro Capability Demo", so the first assert falsely passes while the real screen
+#   content — e.g. the "Tap" row — is missing.)
 #
-# Workaround: while Maestro runs, a background loop keeps the demo app in the foreground
-# by re-launching it via `monkey ... LAUNCHER` whenever EMUI evicts it. The app itself is
-# correct — verified by an independent `uiautomator dump` and by running the asserts with
-# the app manually foregrounded (both pass). This is purely a device/Maestro launch-path
-# workaround, analogous to install.sh's EMUI "继续安装" auto-confirm.
+# Workaround: while Maestro runs, a background loop keeps the demo app foregrounded by
+# re-launching it via `monkey ... LAUNCHER` whenever the OEM ROM evicts it. The app is
+# correct — verified by reading the hierarchy with the app foregrounded (text + ids all
+# present). Verified GREEN on both Huawei AKC7N18320011327 (EMUI) and Xiaomi
+# 0C05BC8001A00540 (HyperOS, Android 16).
 #
-# Justified by the plan's Global Constraint (Huawei EMUI device handling). Usage:
-#   bash maestro-demo/android/run-flow.sh maestro-demo/flows/00_home.yaml
+# Usage: bash maestro-demo/android/run-flow.sh maestro-demo/flows/00_home.yaml
 set -uo pipefail
-DEV="${DEV:-AKC7N18320011327}"
+# Auto-detect the single connected device (survives device swaps, e.g. Huawei→Xiaomi);
+# override with DEV=<serial> when more than one device is attached.
+DEV="${DEV:-$(adb devices | awk 'NR>1 && $2=="device"{print $1; exit}')}"
 APP_ID="${APP_ID:-dev.maestro.demo}"
 FLOW="${1:?usage: run-flow.sh <flow.yaml> [extra maestro args]}"
 shift || true
@@ -109,7 +110,7 @@ sleep 0.5
 # --driver-host-port 7001: 7001 is maestro's driver default; safe because we force-stop
 # any prior driver above. Pin it so dadb can connect via ADB socket forwarding — EMUI
 # blocks direct raw TCP connections to the device from a random OS-assigned port.
-RUNFLOW_LOG="$(mktemp /tmp/maestro-runflow-XXXXXX.out)"
+RUNFLOW_LOG="$(mktemp /tmp/maestro-runflow.XXXXXX)"
 maestro --device "$DEV" test --no-reinstall-driver --driver-host-port 7001 "$@" "$FLOW" 2>&1 | tee "$RUNFLOW_LOG"
 rc=${PIPESTATUS[0]}
 

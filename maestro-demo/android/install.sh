@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# install.sh <apk> — adb install on the Huawei test device, auto-confirming EMUI "继续安装".
+# install.sh <apk> — adb install on the connected device. On Huawei EMUI this auto-confirms
+# the "继续安装" dialog; on devices that install silently (e.g. Xiaomi HyperOS) the confirm
+# loop is a harmless no-op.
 set -uo pipefail
-DEV="${DEV:-AKC7N18320011327}"
+# Auto-detect the single connected device; override with DEV=<serial> for multi-device.
+DEV="${DEV:-$(adb devices | awk 'NR>1 && $2=="device"{print $1; exit}')}"
 APK="${1:?usage: install.sh <apk>}"
 
 # Source the shared EMUI confirm helper (taps "继续安装|安装|继续|Install|Continue|INSTALL").
