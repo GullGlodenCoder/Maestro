@@ -42,7 +42,12 @@ KEEPER=$!
 trap 'kill "$KEEPER" 2>/dev/null' EXIT
 
 sleep 0.5
-maestro --device "$DEV" test --reinstall-driver=false "$@" "$FLOW"
+# Use --no-reinstall-driver (NOT --reinstall-driver=false). The flag is a picocli
+# `negatable=true` boolean: only the `--no-` form negates it. `--reinstall-driver=false`
+# silently parses to TRUE, which uninstalls+reinstalls dev.mobile.maestro(.test) on EVERY
+# run (slow + EMUI install-dialog churn). Verified on AKC7N18320011327: with the `=false`
+# form the driver's lastUpdateTime advanced every run; with `--no-reinstall-driver` it does not.
+maestro --device "$DEV" test --no-reinstall-driver "$@" "$FLOW"
 rc=$?
 
 kill "$KEEPER" 2>/dev/null
