@@ -1,0 +1,10 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "Tap"
+- assertVisible: "Tapped: 0"
+- tapOn: { id: "tap__button" }
+- tapOn: { id: "tap__button" }
+- tapOn: { id: "tap__button" }
+- assertVisible: "Tapped: 3"
+- takeScreenshot: /tmp/maestro-demo-ios/tap

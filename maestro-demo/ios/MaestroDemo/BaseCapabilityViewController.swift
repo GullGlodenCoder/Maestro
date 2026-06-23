@@ -67,6 +67,26 @@ class BaseCapabilityViewController: UIViewController {
         return view
     }
 
+    /// A gray, full-slot interactive area with a centered hint label — reused by
+    /// gesture screens (double-tap, long-press, drag targets, etc.).
+    func makeArea(id: String, hint: String) -> UIView {
+        let area = UIView()
+        area.accessibilityIdentifier = id
+        area.isUserInteractionEnabled = true
+        area.backgroundColor = .systemGray5
+        area.layer.cornerRadius = 8
+        let label = UILabel()
+        label.text = hint
+        label.textColor = .secondaryLabel
+        label.translatesAutoresizingMaskIntoConstraints = false
+        area.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: area.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: area.centerYAnchor),
+        ])
+        return area
+    }
+
     func setResult(_ text: String) { resultLabel.text = text }
 
     @objc private func handleReset() { onReset() }
