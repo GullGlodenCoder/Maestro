@@ -1,0 +1,7 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "LongPress"
+- longPressOn: { id: "lp__area" }
+- assertVisible: "Long-pressed"
+- takeScreenshot: /tmp/maestro-demo/longpress

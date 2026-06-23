@@ -7,6 +7,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ui.TapActivity" android:exported="true" />
+        <activity android:name=".ui.TapActivity" android:exported="true" android:label="Tap" />
+        <activity android:name=".ui.DoubleTapActivity" android:exported="true" android:label="DoubleTap" />
+        <activity android:name=".ui.LongPressActivity" android:exported="true" android:label="LongPress" />
     </application>
 </manifest>
