@@ -1,0 +1,11 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "ScrollUntilVisible"
+- scrollUntilVisible:
+    element:
+      id: "suv__target"
+    timeout: 30000
+    speed: 60
+- assertVisible: "Reached target"
+- takeScreenshot: /tmp/maestro-demo/suv

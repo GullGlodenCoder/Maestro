@@ -10,5 +10,8 @@
         <activity android:name=".ui.TapActivity" android:exported="true" android:label="Tap" />
         <activity android:name=".ui.DoubleTapActivity" android:exported="true" android:label="DoubleTap" />
         <activity android:name=".ui.LongPressActivity" android:exported="true" android:label="LongPress" />
+        <activity android:name=".ui.SwipeActivity" android:exported="true" android:label="Swipe" />
+        <activity android:name=".ui.ScrollActivity" android:exported="true" android:label="Scroll" />
+        <activity android:name=".ui.ScrollUntilVisibleActivity" android:exported="true" android:label="ScrollUntilVisible" />
     </application>
 </manifest>
