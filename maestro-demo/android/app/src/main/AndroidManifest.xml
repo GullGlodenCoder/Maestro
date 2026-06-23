@@ -13,5 +13,8 @@
         <activity android:name=".ui.SwipeActivity" android:exported="true" android:label="Swipe" />
         <activity android:name=".ui.ScrollActivity" android:exported="true" android:label="Scroll" />
         <activity android:name=".ui.ScrollUntilVisibleActivity" android:exported="true" android:label="ScrollUntilVisible" />
+        <activity android:name=".ui.PinchActivity" android:exported="true" android:label="Pinch" />
+        <activity android:name=".ui.DragAndDropActivity" android:exported="true" android:label="DragAndDrop" />
+        <activity android:name=".ui.EdgeSwipeActivity" android:exported="true" android:label="EdgeSwipe" />
     </application>
 </manifest>

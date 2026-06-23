@@ -23,10 +23,72 @@ DEV="${DEV:-AKC7N18320011327}"
 APP_ID="${APP_ID:-dev.maestro.demo}"
 FLOW="${1:?usage: run-flow.sh <flow.yaml> [extra maestro args]}"
 shift || true
+# Prefer the local v2.6.0 build (supports pinch/dragAndDrop/edgeSwipe) over the
+# installed v2.5.1 which lacks those commands.
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+LOCAL_MAESTRO="$REPO_ROOT/maestro-cli/build/install/maestro/bin/maestro"
+if [ -x "$LOCAL_MAESTRO" ]; then
+  maestro() { "$LOCAL_MAESTRO" "$@"; }
+fi
+
+# Kill any stale Maestro host processes to prevent session-store false-positives.
+# A background `maestro hierarchy` or crashed run leaves an active heartbeat in
+# ~/.maestro/sessions; the next run sees it and skips driver startup entirely
+# (connectToExistingSession=true → openDriver=false). Killing all AppKt JVMs and
+# clearing the store prevents that.
+pkill -f "maestro.cli.AppKt" 2>/dev/null || true
+rm -f ~/.maestro/sessions
 
 # Clear any stale port-forward and start the demo app cold.
 adb -s "$DEV" forward --remove-all >/dev/null 2>&1 || true
 adb -s "$DEV" shell am force-stop "$APP_ID" >/dev/null 2>&1 || true
+# Kill any stale driver processes so the driver can start fresh on port 7001.
+# Note: the gRPC server lives in dev.mobile.maestro (NOT dev.mobile.maestro.test);
+# force-stopping only .test leaves the old driver holding port 7001, causing the
+# next am instrument to fail silently when it can't bind 7001.
+adb -s "$DEV" shell am force-stop dev.mobile.maestro >/dev/null 2>&1 || true
+adb -s "$DEV" shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1 || true
+# Wait for TCP sockets to fully close after force-stop: the gRPC connection
+# teardown leaves the port in FIN_WAIT2/TIME_WAIT for several seconds. Without
+# this wait, dadb.open("tcp:7001") fails even after the new driver starts because
+# ADB daemon sees the stale socket. Poll until port 7001 is gone from tcp6, then
+# add a 2s safety margin (up to 10s total).
+PORT_CLEAR=0
+for _ in $(seq 1 10); do
+  COUNT=$(adb -s "$DEV" shell "cat /proc/net/tcp6 2>/dev/null | grep -c '1B59'" 2>/dev/null | tr -d '[:space:]')
+  if [ "${COUNT:-1}" = "0" ]; then PORT_CLEAR=1; break; fi
+  sleep 1
+done
+[ "$PORT_CLEAR" = "0" ] && echo "WARN: port 7001 still in tcp6 after 10s" >&2
+sleep 2  # 2s safety margin after port clears
+
+# Background: auto-confirm EMUI "继续安装" dialogs that appear when Maestro
+# installs/reinstalls its driver APK. Without this the driver install stalls.
+(
+  for _ in $(seq 1 120); do
+    python3 - <<'PY' 2>/dev/null
+import re, subprocess
+r = subprocess.run(['adb','-s','AKC7N18320011327','shell','uiautomator','dump','/sdcard/ui_keeper.xml'],
+                   capture_output=True, timeout=8)
+if r.returncode != 0: exit(0)
+r2 = subprocess.run(['adb','-s','AKC7N18320011327','pull','/sdcard/ui_keeper.xml','/tmp/ui_keeper.xml'],
+                    capture_output=True, timeout=8)
+try: xml = open('/tmp/ui_keeper.xml', encoding='utf-8', errors='ignore').read()
+except: exit(0)
+for n in re.findall(r'<node\b[^>]*>', xml):
+    t = re.search(r'text="([^"]*)"', n)
+    if t and t.group(1) in ("继续安装","安装","继续","Install","Continue","INSTALL"):
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+        if b:
+            x=(int(b[1])+int(b[3]))//2; y=(int(b[2])+int(b[4]))//2
+            subprocess.run(['adb','-s','AKC7N18320011327','shell','input','tap',str(x),str(y)],
+                           capture_output=True, timeout=5)
+            break
+PY
+    sleep 1
+  done
+) >/dev/null 2>&1 &
+INSTALLER=$!
 
 # Background foreground-keeper: re-foreground the app whenever EMUI evicts it.
 (
@@ -39,7 +101,7 @@ adb -s "$DEV" shell am force-stop "$APP_ID" >/dev/null 2>&1 || true
   done
 ) >/dev/null 2>&1 &
 KEEPER=$!
-trap 'kill "$KEEPER" 2>/dev/null' EXIT
+trap 'kill "$KEEPER" "$INSTALLER" 2>/dev/null' EXIT
 
 sleep 0.5
 # Use --no-reinstall-driver (NOT --reinstall-driver=false). The flag is a picocli
@@ -47,9 +109,25 @@ sleep 0.5
 # silently parses to TRUE, which uninstalls+reinstalls dev.mobile.maestro(.test) on EVERY
 # run (slow + EMUI install-dialog churn). Verified on AKC7N18320011327: with the `=false`
 # form the driver's lastUpdateTime advanced every run; with `--no-reinstall-driver` it does not.
-maestro --device "$DEV" test --no-reinstall-driver "$@" "$FLOW"
+#
+# --driver-host-port 7001: pin the driver to port 7001 so dadb can connect via ADB
+# socket forwarding. The v2.6.0 CLI defaults to a random OS-assigned port which requires
+# dadb to open a raw TCP connection to the device; EMUI blocks this. Port 7001 is safe
+# because we kill any stale driver processes above.
+maestro --device "$DEV" test --no-reinstall-driver --driver-host-port 7001 "$@" "$FLOW"
 rc=$?
 
-kill "$KEEPER" 2>/dev/null
+# EMUI occasionally kills `am instrument` before port 7001 binds, causing
+# AndroidDriverTimeoutException. Retry once after a fresh kill + longer wait.
+if [ "$rc" -ne 0 ]; then
+  echo ">>> Flow failed (rc=$rc); retrying after fresh driver kill..." >&2
+  adb -s "$DEV" shell am force-stop dev.mobile.maestro >/dev/null 2>&1 || true
+  adb -s "$DEV" shell am force-stop dev.mobile.maestro.test >/dev/null 2>&1 || true
+  sleep 10
+  maestro --device "$DEV" test --no-reinstall-driver --driver-host-port 7001 "$@" "$FLOW"
+  rc=$?
+fi
+
+kill "$KEEPER" "$INSTALLER" 2>/dev/null
 trap - EXIT
 exit $rc

@@ -1,0 +1,7 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "Pinch"
+- pinch: { on: { id: "pinch__box" }, out: true, scale: 1.0, duration: 700 }
+- assertVisible: "Pinched"
+- takeScreenshot: /tmp/maestro-demo/pinch
