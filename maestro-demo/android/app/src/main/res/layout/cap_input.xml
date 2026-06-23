@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="8dp">
+
+    <!-- Section: inputText / eraseText -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Type something:"
+        android:textStyle="bold"
+        android:layout_marginBottom="4dp" />
+
+    <EditText
+        android:id="@+id/input__field"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Tap to type"
+        android:inputType="text"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:clickable="true"
+        android:imeOptions="actionDone"
+        android:singleLine="true" />
+
+    <!-- Section: clipboard paste target -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Paste target:"
+        android:textStyle="bold"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="4dp" />
+
+    <EditText
+        android:id="@+id/clip__field"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Paste here"
+        android:inputType="text"
+        android:focusable="true"
+        android:focusableInTouchMode="true"
+        android:clickable="true"
+        android:imeOptions="actionDone"
+        android:singleLine="true" />
+
+    <!-- Keyboard state indicator -->
+    <TextView
+        android:id="@+id/kb__state"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Keyboard: hidden"
+        android:layout_marginTop="12dp"
+        android:textSize="14sp" />
+
+</LinearLayout>

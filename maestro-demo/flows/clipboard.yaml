@@ -1,0 +1,16 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      text: "Input"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Input"
+- tapOn: { id: "input__field" }
+- inputText: "clipboard test"
+- copyTextFrom: { id: "input__field" }
+- tapOn: { id: "clip__field" }
+- pasteText
+- assertVisible: "Pasted: clipboard test"
+- takeScreenshot: /tmp/maestro-demo/clipboard

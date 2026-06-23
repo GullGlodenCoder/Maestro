@@ -1,0 +1,15 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      text: "Input"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Input"
+- tapOn: { id: "input__field" }
+- inputText: "hello maestro"
+- assertVisible: "You typed: hello maestro"
+- eraseText: 7
+- assertVisible: "You typed: hello "
+- takeScreenshot: /tmp/maestro-demo/erase_text

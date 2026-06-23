@@ -19,5 +19,7 @@
         <activity android:name=".ui.EdgeSwipeActivity" android:exported="true" android:label="EdgeSwipe" />
         <activity android:name=".ui.PullToRefreshActivity" android:exported="true" android:label="PullToRefresh" />
         <activity android:name=".ui.SwipeRowActionActivity" android:exported="true" android:label="SwipeRowAction" />
+        <activity android:name=".ui.InputActivity" android:exported="true" android:label="Input"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

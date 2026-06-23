@@ -11,6 +11,7 @@ import dev.maestro.demo.ui.DragAndDropActivity
 import dev.maestro.demo.ui.EdgeSwipeActivity
 import dev.maestro.demo.ui.PullToRefreshActivity
 import dev.maestro.demo.ui.SwipeRowActionActivity
+import dev.maestro.demo.ui.InputActivity
 
 object CapabilityRegistry {
     val all: List<Capability> = listOf(
@@ -25,5 +26,6 @@ object CapabilityRegistry {
         Capability("edgeswipe", "EdgeSwipe", "Gesture", EdgeSwipeActivity::class.java),
         Capability("pulltorefresh", "PullToRefresh", "List", PullToRefreshActivity::class.java),
         Capability("swiperowaction", "SwipeRowAction", "List", SwipeRowActionActivity::class.java),
+        Capability("input", "Input", "Input", InputActivity::class.java),
     )
 }

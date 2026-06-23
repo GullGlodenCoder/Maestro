@@ -1,0 +1,14 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible:
+    element:
+      text: "Input"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Input"
+- tapOn: { id: "input__field" }
+- inputText: "test"
+- hideKeyboard
+- assertVisible: "Keyboard: hidden"
+- takeScreenshot: /tmp/maestro-demo/hide_keyboard
