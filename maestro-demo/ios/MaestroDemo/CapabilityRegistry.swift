@@ -10,5 +10,8 @@ enum CapabilityRegistry {
         Capability(key: "swipe", title: "Swipe", category: "Gesture", make: { SwipeViewController() }),
         Capability(key: "scroll", title: "Scroll", category: "Gesture", make: { ScrollViewController() }),
         Capability(key: "scrollUntilVisible", title: "ScrollUntilVisible", category: "Gesture", make: { ScrollUntilVisibleViewController() }),
+        Capability(key: "pinch", title: "Pinch", category: "Gesture", make: { PinchViewController() }),
+        Capability(key: "dragAndDrop", title: "DragAndDrop", category: "Gesture", make: { DragAndDropViewController() }),
+        Capability(key: "edgeSwipe", title: "EdgeSwipe", category: "Gesture", make: { EdgeSwipeViewController() }),
     ]
 }

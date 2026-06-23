@@ -1,0 +1,7 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "DragAndDrop"
+- dragAndDrop: { from: { id: "drag__source" }, to: { id: "drag__target" } }
+- assertVisible: "Dropped"
+- takeScreenshot: /tmp/maestro-demo-ios/drag

@@ -1,0 +1,7 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "EdgeSwipe"
+- edgeSwipe: { from: LEFT }
+- assertVisible: "Edge: LEFT"
+- takeScreenshot: /tmp/maestro-demo-ios/edge
