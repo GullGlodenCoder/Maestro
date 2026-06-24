@@ -1,6 +1,7 @@
 appId: dev.maestro.demo
 ---
 - launchApp
+- scrollUntilVisible: { element: { text: "DoubleTap" } }
 - tapOn: "DoubleTap"
 - doubleTapOn: { id: "dtap__area" }
 - assertVisible: "Double-tapped: 1"

@@ -1,6 +1,7 @@
 appId: dev.maestro.demo
 ---
 - launchApp
+- scrollUntilVisible: { element: { text: "PullToRefresh" } }
 - tapOn: "PullToRefresh"
 - assertVisible: "Refreshed: 0"
 - pullToRefresh: { on: { id: "pull__list" } }

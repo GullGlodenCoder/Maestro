@@ -1,6 +1,7 @@
 appId: dev.maestro.demo
 ---
 - launchApp
+- scrollUntilVisible: { element: { text: "Swipe" } }
 - tapOn: "Swipe"
 - swipe: { start: "50%,70%", end: "50%,30%" }
 - assertVisible: "Swipe: UP"

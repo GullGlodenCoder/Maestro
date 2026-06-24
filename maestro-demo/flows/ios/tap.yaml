@@ -1,6 +1,7 @@
 appId: dev.maestro.demo
 ---
 - launchApp
+- scrollUntilVisible: { element: { text: "Tap" } }
 - tapOn: "Tap"
 - assertVisible: "Tapped: 0"
 - tapOn: { id: "tap__button" }

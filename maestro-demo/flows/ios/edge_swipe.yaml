@@ -1,6 +1,7 @@
 appId: dev.maestro.demo
 ---
 - launchApp
+- scrollUntilVisible: { element: { text: "EdgeSwipe" } }
 - tapOn: "EdgeSwipe"
 - edgeSwipe: { from: LEFT }
 - assertVisible: "Edge: LEFT"

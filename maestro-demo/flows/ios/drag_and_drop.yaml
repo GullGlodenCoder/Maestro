@@ -1,6 +1,7 @@
 appId: dev.maestro.demo
 ---
 - launchApp
+- scrollUntilVisible: { element: { text: "DragAndDrop" } }
 - tapOn: "DragAndDrop"
 - dragAndDrop: { from: { id: "drag__source" }, to: { id: "drag__target" } }
 - assertVisible: "Dropped"

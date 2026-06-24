@@ -1,10 +1,11 @@
 import UIKit
 
-/// Home screen: a scrollable list of every capability (the list itself is also
-/// the scroll/pullToRefresh test surface later). Tapping a row pushes its screen
-/// onto the nav stack, giving a clean back stack for `back` testing.
-class HomeViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
-    private let tableView = UITableView()
+/// Home screen: a scrollable column of capability buttons. A non-virtualized
+/// UIScrollView + UIStackView (rather than a UITableView) keeps every row in the
+/// hierarchy with a stable frame, so Maestro's scroll-to-and-tap resolves the
+/// correct row even for capabilities far down the list. Tapping a button pushes
+/// its screen onto the nav stack (clean back stack for navigation testing).
+class HomeViewController: UIViewController {
     private let items = CapabilityRegistry.all
 
     override func viewDidLoad() {
@@ -13,34 +14,53 @@ class HomeViewController: UIViewController, UITableViewDataSource, UITableViewDe
         title = "Maestro Capability Demo"
         navigationController?.navigationBar.prefersLargeTitles = true
 
-        tableView.accessibilityIdentifier = "home__list"
-        tableView.dataSource = self
-        tableView.delegate = self
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "cell")
-        tableView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(tableView)
+        let scroll = UIScrollView()
+        scroll.accessibilityIdentifier = "home__list"
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scroll)
+
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(stack)
+
+        for (i, c) in items.enumerated() {
+            stack.addArrangedSubview(makeRow(title: c.title, key: c.key, tag: i))
+            let sep = UIView()
+            sep.backgroundColor = .separator
+            sep.translatesAutoresizingMaskIntoConstraints = false
+            sep.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+            stack.addArrangedSubview(sep)
+        }
+
         NSLayoutConstraint.activate([
-            tableView.topAnchor.constraint(equalTo: view.topAnchor),
-            tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scroll.topAnchor.constraint(equalTo: view.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
         ])
     }
 
-    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { items.count }
-
-    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "cell", for: indexPath)
-        let c = items[indexPath.row]
-        cell.textLabel?.text = c.title
-        cell.accessibilityIdentifier = "\(c.key)__entry"
-        cell.accessibilityLabel = c.title
-        cell.accessoryType = .disclosureIndicator
-        return cell
+    private func makeRow(title: String, key: String, tag: Int) -> UIButton {
+        let b = UIButton(type: .system)
+        b.accessibilityIdentifier = "\(key)__entry"
+        b.setTitle(title, for: .normal)
+        b.titleLabel?.font = .systemFont(ofSize: 18)
+        b.contentHorizontalAlignment = .leading
+        b.titleEdgeInsets = UIEdgeInsets(top: 0, left: 20, bottom: 0, right: 20)
+        b.tag = tag
+        b.heightAnchor.constraint(equalToConstant: 52).isActive = true
+        b.addTarget(self, action: #selector(openCapability(_:)), for: .touchUpInside)
+        return b
     }
 
-    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: true)
-        navigationController?.pushViewController(items[indexPath.row].make(), animated: true)
+    @objc private func openCapability(_ sender: UIButton) {
+        navigationController?.pushViewController(items[sender.tag].make(), animated: true)
     }
 }

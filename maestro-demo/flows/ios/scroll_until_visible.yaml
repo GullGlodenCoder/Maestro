@@ -1,6 +1,7 @@
 appId: dev.maestro.demo
 ---
 - launchApp
+- scrollUntilVisible: { element: { text: "ScrollUntilVisible" } }
 - tapOn: "ScrollUntilVisible"
 - scrollUntilVisible: { element: { id: "suv__target" } }
 - assertVisible: "Reached target"
