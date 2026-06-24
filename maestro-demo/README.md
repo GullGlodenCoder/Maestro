@@ -4,7 +4,7 @@ A multi-platform demo app that **visualises Maestro's interaction capabilities**
 
 Platforms:
 - **Android** — fully implemented (`maestro-demo/android/`, `maestro-demo/flows/`)
-- **iOS** — parallel port in progress (`maestro-demo/ios/`, `maestro-demo/flows/ios/`)
+- **iOS** — full UIKit/Swift port, simulator-verified 24/24 (`maestro-demo/ios/`, `maestro-demo/flows/ios/`)
 - **HarmonyOS NEXT** — implemented (ArkTS/ArkUI HAP, `maestro-demo/harmony/`, `maestro-demo/flows/harmony/`)
 
 ---
@@ -32,7 +32,7 @@ maestro-demo/
     install.sh               adb install + EMUI auto-confirm
     install-driver.sh        One-time driver provisioning via adb (not maestro's internal install)
     emui-confirm.sh          Shared EMUI "继续安装" auto-confirm helper
-  ios/                       iOS app (Swift/UIKit) — parallel port, in progress
+  ios/                       iOS app (Swift/UIKit) — full port, simulator-verified
     MaestroDemo/             Swift source
     build_install.sh         xcodegen + xcodebuild + xcrun simctl install
   harmony/                   HarmonyOS NEXT app (ArkTS/ArkUI HAP)
@@ -47,7 +47,7 @@ maestro-demo/
     00_home.yaml             Smoke test: app installs, home list renders
     <capability>.yaml        One flow per capability
     run_all.sh               Batch runner — runs every flow via run-flow.sh
-    ios/                     iOS-specific flows (mirrors android flows)
+    ios/                     iOS-specific flows (mirrors android flows; + run_all.sh)
     harmony/                 HarmonyOS-specific flows (+ run-flow.sh / run_all.sh)
 ```
 
@@ -189,24 +189,41 @@ Files created:
 
 ---
 
-## iOS port (in progress)
+## iOS
 
-A parallel iOS port lives in `maestro-demo/ios/` and `maestro-demo/flows/ios/`.
+A full iOS port lives in `maestro-demo/ios/` — a UIKit/Swift app (`appId: dev.maestro.demo`) with flows in `maestro-demo/flows/ios/`. It mirrors the Android/HarmonyOS capability set: the same `<key>__<role>` id convention, 19 capability screens registered in `CapabilityRegistry.swift`, a shared `BaseCapabilityViewController` (title / result / reset chrome), and a scrollable home list.
 
-The iOS app is a UIKit/Swift translation of the same capability set, sharing the same flow files where possible (`appId: dev.maestro.demo`).
+**Verified on the simulator — iPhone 16 Pro, iOS 18.3 — all 24 flows green** (`PASS=24 FAIL=0`) via the locally built Maestro 2.6.0. Because iOS drives `simctl`, the four capabilities that are degraded on HarmonyOS all pass here: `pinch`, `edge_swipe`, `device_orientation`, and `device_status`. (On iOS `device_status` asserts `setLocation` only — airplane mode / proxy / permissions are not exercised, unlike the Android flow.)
 
-Build and install to a simulator:
+> Real-device execution is a separate path and not yet covered by this suite; the numbers above are simulator-only.
+
+### Prerequisites
+
+1. **xcodegen** — `brew install xcodegen` (regenerates the Xcode project from `project.yml`).
+2. **The local Maestro 2.6.0 CLI** (the released 2.5.1 lacks `pinch`/`dragAndDrop`/`edgeSwipe`/`swipeRowAction`): `./gradlew :maestro-cli:installDist`. The runner auto-prefers `maestro-cli/build/install/maestro/bin/maestro`.
+3. A booted iOS simulator with **Simulator.app open** — XCUITest needs a UI host.
+
+### Build / install / run
+
 ```sh
-# Requires xcodegen: brew install xcodegen
+# Regenerate the project, build for the simulator, and install.
 bash maestro-demo/ios/build_install.sh [SIM_UDID]
+
+# Full suite: build + install + every flow + pass/fail summary.
+bash maestro-demo/flows/ios/run_all.sh
+SIM=<udid> bash maestro-demo/flows/ios/run_all.sh    # override simulator
+
+# A single flow, with the local 2.6.0 CLI.
+maestro-cli/build/install/maestro/bin/maestro --device <sim-udid> test maestro-demo/flows/ios/<name>.yaml
 ```
 
-Run an iOS flow:
-```sh
-maestro test maestro-demo/flows/ios/<name>.yaml
-```
+Screenshots land in `/tmp/maestro-demo-ios/`.
 
-Currently implemented iOS flows: `00_home`, `tap`, `doubletap`, `longpress`, `swipe`, `scroll`, `scroll_until_visible`, `pinch`, `drag_and_drop`, `edge_swipe`, `pull_to_refresh`, `swipe_row_action`, `input_text`, `erase_text`, `clipboard`, `hide_keyboard`.
+> **hideKeyboard gotcha:** the flow needs the simulator's *software* keyboard. If `hide_keyboard` fails, disable the connected hardware keyboard — `defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false` (or Simulator ▸ I/O ▸ Keyboard) — then reboot the simulator, keeping Simulator.app open.
+
+### Implemented iOS flows
+
+All 24 (mirrors Android): `00_home`, `tap`, `doubletap`, `longpress`, `swipe`, `scroll`, `scroll_until_visible`, `pinch`, `drag_and_drop`, `edge_swipe`, `pull_to_refresh`, `swipe_row_action`, `input_text`, `erase_text`, `clipboard`, `hide_keyboard`, `press_key`, `back`, `app_lifecycle`, `open_link`, `assert_visible`, `wait`, `device_status`, `device_orientation`.
 
 ---
 
