@@ -1,0 +1,9 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "Swipe"
+- swipe:
+    start: "50%,70%"
+    end: "50%,30%"
+- assertVisible: "Swipe: UP"
+- takeScreenshot: /tmp/maestro-demo-harmony/swipe

@@ -1,0 +1,17 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "ScrollUntilVisible"
+- assertNotVisible:
+    id: "suv__target"
+- scrollUntilVisible:
+    element:
+      id: "suv__target"
+    direction: DOWN
+    speed: 30
+    visibilityPercentage: 10
+    waitToSettleTimeoutMs: 500
+    timeout: 60000
+- assertVisible:
+    id: "suv__target"
+- takeScreenshot: /tmp/maestro-demo-harmony/suv

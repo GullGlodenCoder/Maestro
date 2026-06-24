@@ -3,6 +3,9 @@
     "pages/Index",
     "pages/TapPage",
     "pages/DoubleTapPage",
-    "pages/LongPressPage"
+    "pages/LongPressPage",
+    "pages/SwipePage",
+    "pages/ScrollPage",
+    "pages/ScrollUntilVisiblePage"
   ]
 }
