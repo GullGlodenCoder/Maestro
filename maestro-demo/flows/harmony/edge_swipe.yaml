@@ -1,0 +1,12 @@
+appId: dev.maestro.demo
+---
+# HarmonyOS NEXT routes edge-origin swipes (Maestro's edgeSwipe starts at x=0) to
+# the system gesture layer, so the swipe executes but is not delivered to the app.
+# This flow runs it (to show the command completes) then documents the platform
+# behavior. A swipe that starts INSIDE the box is detected (try it by hand).
+- launchApp
+- tapOn: "EdgeSwipe"
+- edgeSwipe:
+    from: LEFT
+- assertVisible: "Edge swipes are consumed by the HarmonyOS system gesture layer"
+- takeScreenshot: /tmp/maestro-demo-harmony/edge

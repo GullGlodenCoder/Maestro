@@ -6,6 +6,9 @@
     "pages/LongPressPage",
     "pages/SwipePage",
     "pages/ScrollPage",
-    "pages/ScrollUntilVisiblePage"
+    "pages/ScrollUntilVisiblePage",
+    "pages/PinchPage",
+    "pages/DragAndDropPage",
+    "pages/EdgeSwipePage"
   ]
 }

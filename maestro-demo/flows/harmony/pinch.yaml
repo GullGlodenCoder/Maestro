@@ -1,0 +1,10 @@
+appId: dev.maestro.demo
+---
+# Maestro's `pinch` maps to a 2-pointer performGesture, which the HarmonyOS
+# driver rejects (the reachable uitest input layer is single-pointer only). So
+# this flow documents the gap rather than issuing pinch. The screen still
+# supports manual pinch-to-zoom on device.
+- launchApp
+- tapOn: "Pinch"
+- assertVisible: "Pinch: unsupported by the Maestro HarmonyOS driver"
+- takeScreenshot: /tmp/maestro-demo-harmony/pinch
