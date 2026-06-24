@@ -1,0 +1,10 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible: { element: { text: "Device" } }
+- tapOn: "Device"
+- setOrientation: LANDSCAPE_LEFT
+- assertVisible: "Orientation: landscape"
+- setOrientation: PORTRAIT
+- assertVisible: "Orientation: portrait"
+- takeScreenshot: /tmp/maestro-demo-ios/orientation

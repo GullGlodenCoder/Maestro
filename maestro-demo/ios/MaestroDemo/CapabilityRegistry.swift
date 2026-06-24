@@ -15,5 +15,13 @@ enum CapabilityRegistry {
         Capability(key: "edgeSwipe", title: "EdgeSwipe", category: "Gesture", make: { EdgeSwipeViewController() }),
         Capability(key: "pullToRefresh", title: "PullToRefresh", category: "List", make: { PullToRefreshViewController() }),
         Capability(key: "swipeRowAction", title: "SwipeRowAction", category: "List", make: { SwipeRowActionViewController() }),
+        Capability(key: "input", title: "Input", category: "Input", make: { InputViewController() }),
+        Capability(key: "pressKey", title: "PressKey", category: "Navigation", make: { PressKeyViewController() }),
+        Capability(key: "back", title: "Back", category: "Navigation", make: { BackViewController() }),
+        Capability(key: "appLifecycle", title: "AppLifecycle", category: "Navigation", make: { LifecycleViewController() }),
+        Capability(key: "openLink", title: "OpenLink", category: "Navigation", make: { OpenLinkViewController(landedHost: nil) }),
+        Capability(key: "assertVisible", title: "AssertVisible", category: "Assert", make: { AssertVisibleViewController() }),
+        Capability(key: "wait", title: "Wait", category: "Assert", make: { WaitViewController() }),
+        Capability(key: "deviceStatus", title: "Device", category: "Device", make: { DeviceStatusViewController() }),
     ]
 }

@@ -1,0 +1,12 @@
+appId: dev.maestro.demo
+---
+- launchApp:
+    permissions: { location: always }
+- scrollUntilVisible: { element: { text: "Device" } }
+- tapOn: "Device"
+- assertVisible: "Orientation: portrait"
+- setLocation: { latitude: "37.785", longitude: "-122.406" }
+- extendedWaitUntil:
+    visible: "Location: 37.78.*"
+    timeout: 8000
+- takeScreenshot: /tmp/maestro-demo-ios/device_status

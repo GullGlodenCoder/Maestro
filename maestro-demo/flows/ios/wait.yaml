@@ -1,0 +1,9 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible: { element: { text: "Wait" } }
+- tapOn: "Wait"
+- tapOn: { id: "wait__start" }
+- extendedWaitUntil: { visible: { id: "wait__done" }, timeout: 5000 }
+- assertVisible: { id: "wait__done" }
+- takeScreenshot: /tmp/maestro-demo-ios/wait

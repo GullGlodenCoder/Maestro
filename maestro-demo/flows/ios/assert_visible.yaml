@@ -1,0 +1,9 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible: { element: { text: "AssertVisible" } }
+- tapOn: "AssertVisible"
+- assertNotVisible: { id: "vis__target" }
+- tapOn: { id: "vis__toggle" }
+- assertVisible: { id: "vis__target" }
+- takeScreenshot: /tmp/maestro-demo-ios/assert

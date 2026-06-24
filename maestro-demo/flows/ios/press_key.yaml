@@ -1,0 +1,9 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible: { element: { text: "PressKey" } }
+- tapOn: "PressKey"
+- tapOn: { id: "key__field" }
+- pressKey: ENTER
+- assertVisible: "Key: ENTER"
+- takeScreenshot: /tmp/maestro-demo-ios/press_key

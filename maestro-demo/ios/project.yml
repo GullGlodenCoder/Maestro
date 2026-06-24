@@ -24,6 +24,11 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.maestro.demo
+            CFBundleURLSchemes:
+              - maestrodemo
+        NSLocationWhenInUseUsageDescription: Demo location updates for Maestro setLocation.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.maestro.demo

@@ -1,0 +1,10 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- scrollUntilVisible: { element: { text: "Input" } }
+- tapOn: "Input"
+- copyTextFrom: { id: "clip__source" }
+- tapOn: { id: "clip__field" }
+- pasteText
+- assertVisible: "Clipboard: Copy me"
+- takeScreenshot: /tmp/maestro-demo-ios/clipboard

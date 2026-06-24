@@ -87,6 +87,24 @@ class BaseCapabilityViewController: UIViewController {
         return area
     }
 
+    /// Wrap views in a top-aligned vertical stack filling the content slot width —
+    /// for screens that just need a few controls near the top.
+    func topStack(_ views: [UIView]) -> UIView {
+        let stack = UIStackView(arrangedSubviews: views)
+        stack.axis = .vertical
+        stack.spacing = 12
+        stack.alignment = .leading
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let container = UIView()
+        container.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: container.topAnchor),
+            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor),
+        ])
+        return container
+    }
+
     func setResult(_ text: String) { resultLabel.text = text }
 
     @objc private func handleReset() { onReset() }

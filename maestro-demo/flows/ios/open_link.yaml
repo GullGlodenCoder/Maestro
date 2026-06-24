@@ -1,0 +1,6 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- openLink: "maestrodemo://landing"
+- assertVisible: "Landed: landing"
+- takeScreenshot: /tmp/maestro-demo-ios/open_link

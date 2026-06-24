@@ -1,0 +1,16 @@
+appId: dev.maestro.demo
+---
+- launchApp: { clearState: true }
+- scrollUntilVisible: { element: { text: "AppLifecycle" } }
+- tapOn: "AppLifecycle"
+- assertVisible: "Launches: 1"
+- stopApp
+- launchApp
+- scrollUntilVisible: { element: { text: "AppLifecycle" } }
+- tapOn: "AppLifecycle"
+- assertVisible: "Launches: 2"
+- launchApp: { clearState: true }
+- scrollUntilVisible: { element: { text: "AppLifecycle" } }
+- tapOn: "AppLifecycle"
+- assertVisible: "Launches: 1"
+- takeScreenshot: /tmp/maestro-demo-ios/app_lifecycle
