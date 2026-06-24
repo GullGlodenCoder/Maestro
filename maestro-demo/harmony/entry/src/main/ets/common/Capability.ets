@@ -9,4 +9,6 @@ export interface Capability {
 
 export const CAPABILITIES: Capability[] = [
   { key: 'tap', title: 'Tap', category: 'Touch', page: 'pages/TapPage' },
+  { key: 'doubletap', title: 'DoubleTap', category: 'Touch', page: 'pages/DoubleTapPage' },
+  { key: 'longpress', title: 'LongPress', category: 'Touch', page: 'pages/LongPressPage' },
 ];
