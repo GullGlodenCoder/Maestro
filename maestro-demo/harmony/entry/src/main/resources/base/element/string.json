@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Maestro capability demo module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Maestro capability demo"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Maestro Demo"
+    }
+  ]
+}
