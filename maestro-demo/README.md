@@ -5,7 +5,7 @@ A multi-platform demo app that **visualises Maestro's interaction capabilities**
 Platforms:
 - **Android** — fully implemented (`maestro-demo/android/`, `maestro-demo/flows/`)
 - **iOS** — parallel port in progress (`maestro-demo/ios/`, `maestro-demo/flows/ios/`)
-- **HarmonyOS NEXT** — future work
+- **HarmonyOS NEXT** — implemented (ArkTS/ArkUI HAP, `maestro-demo/harmony/`, `maestro-demo/flows/harmony/`)
 
 ---
 
@@ -35,12 +35,20 @@ maestro-demo/
   ios/                       iOS app (Swift/UIKit) — parallel port, in progress
     MaestroDemo/             Swift source
     build_install.sh         xcodegen + xcodebuild + xcrun simctl install
+  harmony/                   HarmonyOS NEXT app (ArkTS/ArkUI HAP)
+    entry/src/main/ets/
+      common/Capability.ets       Central list of all capabilities → home grid
+      common/CapabilityScaffold.ets  shared chrome (title/result/reset slots)
+      pages/<Name>Page.ets        one @Entry page per capability screen
+    build.sh                 hvigor assembleHap (signed) — bundled hvigor, not ./hvigorw
+    install.sh               hdc install onto the device
   flows/
     config.yaml              appId: dev.maestro.demo (Maestro workspace config)
     00_home.yaml             Smoke test: app installs, home list renders
     <capability>.yaml        One flow per capability
     run_all.sh               Batch runner — runs every flow via run-flow.sh
     ios/                     iOS-specific flows (mirrors android flows)
+    harmony/                 HarmonyOS-specific flows (+ run-flow.sh / run_all.sh)
 ```
 
 ---
@@ -202,9 +210,63 @@ Currently implemented iOS flows: `00_home`, `tap`, `doubletap`, `longpress`, `sw
 
 ---
 
-## HarmonyOS NEXT (future)
+## HarmonyOS NEXT
 
-A HarmonyOS port is planned, following the same capability structure. See `MEMORY.md` for the architecture outline. Harmony-specific considerations: `setLocation` uses a different mock provider, `pinch` uses HarmonyOS gesture events, and the uitest daemon requires a different driver provisioning flow.
+A full HarmonyOS NEXT port lives in `maestro-demo/harmony/` — an ArkTS/ArkUI **HAP** (bundleName `dev.maestro.demo`) with flows in `maestro-demo/flows/harmony/`. It mirrors the Android/iOS capability set: the same `<key>__<role>` id convention, one `@Entry` page per capability, a shared `CapabilityScaffold` component (`title__text` / `result__text` / `reset__button`), and a 2-column home grid driven by `CAPABILITIES` in `entry/src/main/ets/common/Capability.ets`.
+
+Verified on a real device — **HED-AL00, HarmonyOS NEXT 6.1 (API 23)** — through the in-repo Maestro HarmonyOS driver (`maestro --platform HarmonyOS`).
+
+### Prerequisites
+
+1. **DevEco Studio** (6.0.1 here) with the HarmonyOS SDK — provides `hvigor`, `hdc`, `ohpm`, and signing.
+2. **A signed debug profile for `dev.maestro.demo`.** HarmonyOS NEXT enforces signing, and a fresh bundle needs a Huawei-issued debug provisioning profile (bundle-specific + device-whitelisted). Open `maestro-demo/harmony/` in DevEco once and turn on **File → Project Structure → Signing Configs → Automatic signing** — that registers the device and writes `signingConfigs` into `build-profile.json5`. CLI builds re-sign automatically thereafter.
+3. **The local Maestro 2.6.0 CLI** (the released 2.5.1 has neither `--platform HarmonyOS` nor several gesture commands): `./gradlew :maestro-cli:installDist`. The runner scripts auto-prefer `maestro-cli/build/install/maestro/bin/maestro`.
+4. A HarmonyOS device on `hdc list targets`.
+
+### Build / install / run
+
+```sh
+# Build the signed HAP. Uses DevEco's bundled hvigor directly — the generated
+# ./hvigorw wrapper mis-resolves the hvigor symlink for a project nested inside
+# another git repo; build.sh documents and works around it.
+bash maestro-demo/harmony/build.sh
+bash maestro-demo/harmony/install.sh            # hdc install onto the device
+
+bash maestro-demo/flows/harmony/run-flow.sh tap.yaml   # one flow
+bash maestro-demo/flows/harmony/run_all.sh             # all flows + summary
+```
+
+Screenshots and per-flow logs land in `/tmp/maestro-demo-harmony/`.
+
+### Capability ↔ flow table (HarmonyOS)
+
+24 flows over 19 capability screens. Most exercise the capability end-to-end; four are **degraded** (the command isn't deliverable on HarmonyOS — the flow documents the platform behaviour and asserts a note, mirroring the Android plan's `§7` degradation guidance).
+
+| Flow | Screen | Status |
+|------|--------|--------|
+| `00_home` | home grid | smoke — asserts all 19 entries render |
+| `tap` / `doubletap` / `longpress` | Tap / DoubleTap / LongPress | ✅ |
+| `swipe` / `scroll` / `scroll_until_visible` | Swipe / Scroll / ScrollUntilVisible | ✅ (`scroll_until_visible` tuned `speed: 30` + settle) |
+| `drag_and_drop` | DragAndDrop | ✅ (single-pointer drag) |
+| `pull_to_refresh` / `swipe_row_action` | PullToRefresh / SwipeRowAction | ✅ |
+| `input_text` / `erase_text` / `clipboard` / `hide_keyboard` | Input | ✅ |
+| `press_key` / `back` / `app_lifecycle` / `open_link` | PressKey / Back / AppLifecycle / OpenLink | ✅ (`open_link` via `maestrodemo://` scheme) |
+| `assert_visible` / `wait` | AssertVisible / Wait | ✅ |
+| `pinch` | Pinch | ⚠️ degraded — driver rejects 2-pointer gestures |
+| `edge_swipe` | EdgeSwipe | ⚠️ degraded — system consumes edge-origin touches |
+| `device_orientation` | Device | ⚠️ degraded — `setOrientation` needs the uitest daemon (see below) |
+| `device_status` | Device | ⚠️ degraded — `setLocation`/`setAirplaneMode`/`setProxy`/`setPermissions` throw |
+
+### HarmonyOS gaps & findings
+
+- **pinch** — Maestro's `pinch` is a 2-pointer `performGesture`; the reachable uitest input layer is single-pointer, so the driver throws. Manual pinch-to-zoom still works on device.
+- **edgeSwipe** — edge-origin swipes (Maestro starts at `x=0`) are consumed by the HarmonyOS system gesture layer and never reach the app. In-app detection works for non-edge swipes.
+- **setOrientation** — implemented, but it drives the uitest daemon (`agent.so` on TCP 8012). On this device the daemon won't bind 8012 even after `maestro harmony setup-agent` deployed the compatible 149 KB hmdriver2 agent (HarmonyOS wants a DevEco UI-test run to initialise it), and a `setOrientation` call then blocks — so `device_orientation` asserts the live orientation instead of rotating.
+- **setLocation / setAirplaneMode / setProxy / setPermissions** — throw on the driver (no reachable CLI mechanism); `device_status` documents them.
+- **`assertVisible` matches the full text** (anchored regex), not a substring — assert complete strings or by `id`.
+- **`scrollUntilVisible`** needs `speed: 30` + `waitToSettleTimeoutMs`: uitest's swipe granularity is coarse (~6 items/step) and overshoots a narrow target at the default speed.
+- **The soft keyboard covers `result__text`** (it sits at the scaffold bottom); input/key flows assert the in-content echo element instead.
+- **Device flakiness** — long back-to-back runs occasionally hiccup (empty/hung uitest output); `run_all.sh` retries a failed flow once.
 
 ---
 

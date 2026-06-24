@@ -1,6 +1,27 @@
 appId: dev.maestro.demo
 ---
+# Smoke test: the app installs and the home grid renders every registered
+# capability.  Each title is a full-string assertVisible (Maestro matches the
+# whole text), and the 2-column grid keeps them all on one screen.
 - launchApp
 - assertVisible: "Maestro Capability Demo"
 - assertVisible: "Tap"
+- assertVisible: "DoubleTap"
+- assertVisible: "LongPress"
+- assertVisible: "Swipe"
+- assertVisible: "Scroll"
+- assertVisible: "ScrollUntilVisible"
+- assertVisible: "Pinch"
+- assertVisible: "DragAndDrop"
+- assertVisible: "EdgeSwipe"
+- assertVisible: "PullToRefresh"
+- assertVisible: "SwipeRowAction"
+- assertVisible: "Input"
+- assertVisible: "PressKey"
+- assertVisible: "Back"
+- assertVisible: "AppLifecycle"
+- assertVisible: "OpenLink"
+- assertVisible: "AssertVisible"
+- assertVisible: "Wait"
+- assertVisible: "Device"
 - takeScreenshot: /tmp/maestro-demo-harmony/00_home
