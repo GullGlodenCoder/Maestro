@@ -11,6 +11,7 @@
     "pages/DragAndDropPage",
     "pages/EdgeSwipePage",
     "pages/PullToRefreshPage",
-    "pages/SwipeRowActionPage"
+    "pages/SwipeRowActionPage",
+    "pages/InputPage"
   ]
 }

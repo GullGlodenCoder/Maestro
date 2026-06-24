@@ -1,0 +1,14 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "Input"
+- tapOn:
+    id: "input__field"
+- inputText: "copytest"
+- copyTextFrom:
+    id: "input__field"
+- tapOn:
+    id: "clip__field"
+- pasteText
+- assertVisible: "Clip: copytest"
+- takeScreenshot: /tmp/maestro-demo-harmony/clipboard

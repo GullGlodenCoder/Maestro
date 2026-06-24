@@ -1,0 +1,13 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "Input"
+- tapOn:
+    id: "input__field"
+- inputText: "hello maestro"
+# input__echo (content area) is asserted instead of result__text, which the soft
+# keyboard covers at the bottom of the scaffold.
+- assertVisible: "Echo: hello maestro"
+- eraseText: 8
+- assertVisible: "Echo: hello"
+- takeScreenshot: /tmp/maestro-demo-harmony/erase_text

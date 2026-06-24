@@ -1,0 +1,10 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "Input"
+- tapOn:
+    id: "input__field"
+- assertVisible: "Keyboard: shown"
+- hideKeyboard
+- assertVisible: "Keyboard: hidden"
+- takeScreenshot: /tmp/maestro-demo-harmony/hide_keyboard
