@@ -70,6 +70,17 @@ else
   ORIG_NAV_MODE=""
 fi
 
+# Keep the screen awake + woken for the whole run. On a real device an idle
+# screen-off (HyperOS default screen_off_timeout is ~10 min) leaves launchApp
+# resuming the activity against a BLACK display: `deviceInfo` stalls until its
+# 120s gRPC deadline and every element search returns "not found". Verified by
+# black failure screenshots + DEADLINE_EXCEEDED on the first flow of a suite
+# whose device had been idle. `svc power stayon true` keeps the screen on while
+# on USB power (the test condition) — left set, it is benign on a tethered device.
+adb -s "$DEV" shell svc power stayon true >/dev/null 2>&1 || true
+adb -s "$DEV" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+adb -s "$DEV" shell wm dismiss-keyguard >/dev/null 2>&1 || true
+
 # Background foreground-keeper: re-foreground the app whenever the ROM evicts it.
 (
   for _ in $(seq 1 120); do

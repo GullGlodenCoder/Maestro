@@ -14,6 +14,13 @@ export PATH="$HDC_DIR:$PATH"
 DEV="${DEV:-$("$HDC_DIR/hdc" list targets | grep -v '\[Empty\]' | head -1)}"
 [ -n "$DEV" ] || { echo "No HarmonyOS device connected (hdc list targets)"; exit 1; }
 
+# Keep the screen awake for the whole run. An idle screen-off blanks the display
+# and Maestro then finds no elements on the home list (same failure mode seen on
+# Android with screen_off_timeout). wakeup turns it on now; timeout -o defers the
+# auto screen-off well past the suite's duration.
+hdc -t "$DEV" shell power-shell wakeup >/dev/null 2>&1 || true
+hdc -t "$DEV" shell power-shell timeout -o 86400000 >/dev/null 2>&1 || true
+
 echo "Device: $DEV"
 mkdir -p /tmp/maestro-demo-harmony
 rest=$(ls "$HERE"/*.yaml | sed 's#.*/##' | grep -vE '^(config|00_home)\.yaml$' | sort)
