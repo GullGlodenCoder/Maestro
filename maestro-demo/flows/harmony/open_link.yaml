@@ -1,0 +1,6 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- openLink: "maestrodemo://landing"
+- assertVisible: "Landed: maestrodemo://landing"
+- takeScreenshot: /tmp/maestro-demo-harmony/open_link

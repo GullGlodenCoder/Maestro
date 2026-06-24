@@ -12,6 +12,11 @@
     "pages/EdgeSwipePage",
     "pages/PullToRefreshPage",
     "pages/SwipeRowActionPage",
-    "pages/InputPage"
+    "pages/InputPage",
+    "pages/PressKeyPage",
+    "pages/BackPage",
+    "pages/BackChildPage",
+    "pages/LifecyclePage",
+    "pages/OpenLinkPage"
   ]
 }

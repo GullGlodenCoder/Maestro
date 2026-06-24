@@ -20,4 +20,8 @@ export const CAPABILITIES: Capability[] = [
   { key: 'pulltorefresh', title: 'PullToRefresh', category: 'List', page: 'pages/PullToRefreshPage' },
   { key: 'swiperowaction', title: 'SwipeRowAction', category: 'List', page: 'pages/SwipeRowActionPage' },
   { key: 'input', title: 'Input', category: 'Input', page: 'pages/InputPage' },
+  { key: 'presskey', title: 'PressKey', category: 'Navigation', page: 'pages/PressKeyPage' },
+  { key: 'back', title: 'Back', category: 'Navigation', page: 'pages/BackPage' },
+  { key: 'lifecycle', title: 'AppLifecycle', category: 'Navigation', page: 'pages/LifecyclePage' },
+  { key: 'openlink', title: 'OpenLink', category: 'Navigation', page: 'pages/OpenLinkPage' },
 ];

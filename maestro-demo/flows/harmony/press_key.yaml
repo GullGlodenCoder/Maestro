@@ -1,0 +1,10 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "PressKey"
+- tapOn:
+    id: "key__field"
+- pressKey: Enter
+# key__last (content area) is asserted; result__text is covered by the keyboard.
+- assertVisible: "Key: ENTER"
+- takeScreenshot: /tmp/maestro-demo-harmony/press_key

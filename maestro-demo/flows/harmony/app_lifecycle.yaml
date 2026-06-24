@@ -1,0 +1,17 @@
+appId: dev.maestro.demo
+---
+- launchApp:
+    clearState: true
+- tapOn: "AppLifecycle"
+- assertVisible: "Count: 0"
+- tapOn:
+    id: "life__inc"
+- assertVisible: "Count: 1"
+- tapOn:
+    id: "life__inc"
+- assertVisible: "Count: 2"
+- launchApp:
+    clearState: true
+- tapOn: "AppLifecycle"
+- assertVisible: "Count: 0"
+- takeScreenshot: /tmp/maestro-demo-harmony/app_lifecycle
