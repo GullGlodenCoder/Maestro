@@ -1,0 +1,12 @@
+appId: dev.maestro.demo
+---
+# Maestro's setLocation / setAirplaneMode / setProxy / setPermissions throw on the
+# HarmonyOS driver (no reachable CLI mechanism), so this flow documents the gaps
+# rather than issuing those commands. Orientation (device_orientation.yaml) is the
+# one device control that IS driveable (via the uitest daemon agent).
+- launchApp
+- tapOn: "Device"
+- assertVisible: "Location: not supported by the Maestro HarmonyOS driver"
+- assertVisible: "AirplaneMode: not supported by the Maestro HarmonyOS driver"
+- assertVisible: "Proxy: not supported by the Maestro HarmonyOS driver"
+- takeScreenshot: /tmp/maestro-demo-harmony/device_status

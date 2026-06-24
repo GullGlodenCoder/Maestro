@@ -26,4 +26,5 @@ export const CAPABILITIES: Capability[] = [
   { key: 'openlink', title: 'OpenLink', category: 'Navigation', page: 'pages/OpenLinkPage' },
   { key: 'assertvisible', title: 'AssertVisible', category: 'Assert', page: 'pages/AssertVisiblePage' },
   { key: 'wait', title: 'Wait', category: 'Assert', page: 'pages/WaitPage' },
+  { key: 'device', title: 'Device', category: 'System', page: 'pages/DeviceStatusPage' },
 ];

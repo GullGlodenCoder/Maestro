@@ -19,6 +19,7 @@
     "pages/LifecyclePage",
     "pages/OpenLinkPage",
     "pages/AssertVisiblePage",
-    "pages/WaitPage"
+    "pages/WaitPage",
+    "pages/DeviceStatusPage"
   ]
 }

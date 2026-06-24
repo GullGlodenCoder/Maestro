@@ -1,0 +1,12 @@
+appId: dev.maestro.demo
+---
+# Maestro's setOrientation IS implemented for HarmonyOS, but it drives the uitest
+# daemon (agent.so on TCP 8012).  On this device the daemon does not bind 8012
+# even after `maestro harmony setup-agent` (HarmonyOS needs a DevEco UI-test run
+# to initialise it), and a setOrientation call then blocks.  So this flow asserts
+# the live orientation (orient__state updates from the display-change listener)
+# rather than rotating.  See the README's HarmonyOS gap table.
+- launchApp
+- tapOn: "Device"
+- assertVisible: "Orientation: portrait"
+- takeScreenshot: /tmp/maestro-demo-harmony/orientation
