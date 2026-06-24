@@ -24,4 +24,6 @@ export const CAPABILITIES: Capability[] = [
   { key: 'back', title: 'Back', category: 'Navigation', page: 'pages/BackPage' },
   { key: 'lifecycle', title: 'AppLifecycle', category: 'Navigation', page: 'pages/LifecyclePage' },
   { key: 'openlink', title: 'OpenLink', category: 'Navigation', page: 'pages/OpenLinkPage' },
+  { key: 'assertvisible', title: 'AssertVisible', category: 'Assert', page: 'pages/AssertVisiblePage' },
+  { key: 'wait', title: 'Wait', category: 'Assert', page: 'pages/WaitPage' },
 ];

@@ -17,6 +17,8 @@
     "pages/BackPage",
     "pages/BackChildPage",
     "pages/LifecyclePage",
-    "pages/OpenLinkPage"
+    "pages/OpenLinkPage",
+    "pages/AssertVisiblePage",
+    "pages/WaitPage"
   ]
 }

@@ -1,0 +1,11 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "AssertVisible"
+- assertNotVisible:
+    id: "vis__target"
+- tapOn:
+    id: "vis__toggle"
+- assertVisible:
+    id: "vis__target"
+- takeScreenshot: /tmp/maestro-demo-harmony/assert
