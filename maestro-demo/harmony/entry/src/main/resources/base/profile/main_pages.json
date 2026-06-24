@@ -9,6 +9,8 @@
     "pages/ScrollUntilVisiblePage",
     "pages/PinchPage",
     "pages/DragAndDropPage",
-    "pages/EdgeSwipePage"
+    "pages/EdgeSwipePage",
+    "pages/PullToRefreshPage",
+    "pages/SwipeRowActionPage"
   ]
 }

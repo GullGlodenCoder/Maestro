@@ -1,0 +1,12 @@
+appId: dev.maestro.demo
+---
+- launchApp
+- tapOn: "SwipeRowAction"
+- assertVisible: "Swipe the row left"
+- swipeRowAction:
+    row:
+      id: "row__item"
+    leftward: true
+    distance: 300
+- assertVisible: "Action revealed"
+- takeScreenshot: /tmp/maestro-demo-harmony/row

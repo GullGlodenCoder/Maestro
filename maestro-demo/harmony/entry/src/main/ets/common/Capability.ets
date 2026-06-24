@@ -17,4 +17,6 @@ export const CAPABILITIES: Capability[] = [
   { key: 'pinch', title: 'Pinch', category: 'Gesture', page: 'pages/PinchPage' },
   { key: 'draganddrop', title: 'DragAndDrop', category: 'Gesture', page: 'pages/DragAndDropPage' },
   { key: 'edgeswipe', title: 'EdgeSwipe', category: 'Gesture', page: 'pages/EdgeSwipePage' },
+  { key: 'pulltorefresh', title: 'PullToRefresh', category: 'List', page: 'pages/PullToRefreshPage' },
+  { key: 'swiperowaction', title: 'SwipeRowAction', category: 'List', page: 'pages/SwipeRowActionPage' },
 ];
