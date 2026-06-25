@@ -14,4 +14,3 @@ appId: dev.maestro.demo
 - assertVisible: "Keyboard: shown"    # proves show-detection fired (kb__state was "Keyboard: ?")
 - hideKeyboard
 - assertVisible: "Keyboard: hidden"   # proves hide-detection fired
-- takeScreenshot: /tmp/maestro-demo/hide_keyboard

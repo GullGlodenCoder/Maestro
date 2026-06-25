@@ -7,4 +7,3 @@ appId: dev.maestro.demo
 - assertVisible: "Keyboard: shown"
 - hideKeyboard
 - assertVisible: "Keyboard: hidden"
-- takeScreenshot: /tmp/maestro-demo-ios/hide_keyboard

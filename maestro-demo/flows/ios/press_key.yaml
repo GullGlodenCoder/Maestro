@@ -6,4 +6,3 @@ appId: dev.maestro.demo
 - tapOn: { id: "key__field" }
 - pressKey: ENTER
 - assertVisible: "Key: ENTER"
-- takeScreenshot: /tmp/maestro-demo-ios/press_key

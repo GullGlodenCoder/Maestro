@@ -14,4 +14,3 @@ appId: dev.maestro.demo
     clearState: true
 - tapOn: "AppLifecycle"
 - assertVisible: "Count: 0"
-- takeScreenshot: /tmp/maestro-demo-harmony/app_lifecycle

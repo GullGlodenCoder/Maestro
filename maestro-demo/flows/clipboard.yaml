@@ -13,4 +13,3 @@ appId: dev.maestro.demo
 - tapOn: { id: "clip__field" }
 - pasteText
 - assertVisible: "Pasted: clipboard test"
-- takeScreenshot: /tmp/maestro-demo/clipboard

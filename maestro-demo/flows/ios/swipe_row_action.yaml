@@ -5,4 +5,3 @@ appId: dev.maestro.demo
 - tapOn: "SwipeRowAction"
 - swipeRowAction: { row: { id: "row__item" }, leftward: true, distance: 300 }
 - assertVisible: "Action revealed"
-- takeScreenshot: /tmp/maestro-demo-ios/row

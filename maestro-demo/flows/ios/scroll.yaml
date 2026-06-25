@@ -7,4 +7,3 @@ appId: dev.maestro.demo
 - assertVisible: "Top: 0"
 - scroll
 - assertNotVisible: "Item 0"
-- takeScreenshot: /tmp/maestro-demo-ios/scroll

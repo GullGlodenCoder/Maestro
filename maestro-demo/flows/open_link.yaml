@@ -3,4 +3,3 @@ appId: dev.maestro.demo
 - launchApp
 - openLink: "maestrodemo://landing"
 - assertVisible: "Landing: maestrodemo://landing"
-- takeScreenshot: /tmp/maestro-demo/open_link

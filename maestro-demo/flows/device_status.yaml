@@ -32,4 +32,3 @@ appId: dev.maestro.demo
       text: "AirplaneMode: OFF"
     timeout: 5000
 - assertVisible: "AirplaneMode: OFF"
-- takeScreenshot: /tmp/maestro-demo/device_status

@@ -7,4 +7,3 @@ appId: dev.maestro.demo
 - assertVisible: "Orientation: landscape"
 - setOrientation: PORTRAIT
 - assertVisible: "Orientation: portrait"
-- takeScreenshot: /tmp/maestro-demo-ios/orientation

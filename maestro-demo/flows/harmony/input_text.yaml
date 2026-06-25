@@ -8,4 +8,3 @@ appId: dev.maestro.demo
 # Assert input__echo (content area) rather than result__text, which sits at the
 # bottom of the scaffold and is covered by the soft keyboard.
 - assertVisible: "Echo: hello maestro"
-- takeScreenshot: /tmp/maestro-demo-harmony/input

@@ -5,4 +5,3 @@ appId: dev.maestro.demo
 - assertVisible: "Item 0"
 - scroll
 - assertVisible: "Item 12"
-- takeScreenshot: /tmp/maestro-demo/scroll

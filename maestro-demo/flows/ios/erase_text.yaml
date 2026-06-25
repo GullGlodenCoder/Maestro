@@ -8,4 +8,3 @@ appId: dev.maestro.demo
 - assertVisible: "You typed: hello"
 - eraseText: 3
 - assertVisible: "You typed: he"
-- takeScreenshot: /tmp/maestro-demo-ios/erase

@@ -5,4 +5,3 @@ appId: dev.maestro.demo
 - tapOn: "DoubleTap"
 - doubleTapOn: { id: "dtap__area" }
 - assertVisible: "Double-tapped: 1"
-- takeScreenshot: /tmp/maestro-demo-ios/doubletap

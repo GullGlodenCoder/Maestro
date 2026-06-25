@@ -9,4 +9,3 @@ appId: dev.maestro.demo
     leftward: true
     distance: 300
 - assertVisible: "Action revealed"
-- takeScreenshot: /tmp/maestro-demo-harmony/row

@@ -4,4 +4,3 @@ appId: dev.maestro.demo
 - tapOn: "DragAndDrop"
 - dragAndDrop: { from: { id: "drag__source" }, to: { id: "drag__target" } }
 - assertVisible: "Dropped"
-- takeScreenshot: /tmp/maestro-demo/drag

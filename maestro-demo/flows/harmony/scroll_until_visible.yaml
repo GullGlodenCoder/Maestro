@@ -14,4 +14,3 @@ appId: dev.maestro.demo
     timeout: 60000
 - assertVisible:
     id: "suv__target"
-- takeScreenshot: /tmp/maestro-demo-harmony/suv

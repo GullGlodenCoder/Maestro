@@ -3,4 +3,3 @@ appId: dev.maestro.demo
 - launchApp
 - assertVisible: "Maestro Capability Demo"
 - assertVisible: "Tap"
-- takeScreenshot: /tmp/maestro-demo-ios/00_home

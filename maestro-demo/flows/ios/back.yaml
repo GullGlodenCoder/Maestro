@@ -8,4 +8,3 @@ appId: dev.maestro.demo
 - assertVisible: "Depth: 2"
 - tapOn: { id: "nav__back" }
 - assertVisible: "Depth: 1"
-- takeScreenshot: /tmp/maestro-demo-ios/back

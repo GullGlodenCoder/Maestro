@@ -15,4 +15,3 @@ appId: dev.maestro.demo
     timeout: 5000
 - assertVisible:
     id: "wait__done"
-- takeScreenshot: /tmp/maestro-demo/wait

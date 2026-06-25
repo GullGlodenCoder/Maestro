@@ -10,4 +10,3 @@ appId: dev.maestro.demo
 - tapOn: { id: "input__field" }
 - inputText: "hello maestro"
 - assertVisible: "You typed: hello maestro"
-- takeScreenshot: /tmp/maestro-demo/input

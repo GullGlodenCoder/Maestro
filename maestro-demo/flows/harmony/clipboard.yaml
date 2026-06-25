@@ -11,4 +11,3 @@ appId: dev.maestro.demo
     id: "clip__field"
 - pasteText
 - assertVisible: "Clip: copytest"
-- takeScreenshot: /tmp/maestro-demo-harmony/clipboard

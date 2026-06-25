@@ -18,4 +18,3 @@ appId: dev.maestro.demo
 - assertVisible:
     id: "nav__depth"
     text: "Depth: 1"
-- takeScreenshot: /tmp/maestro-demo/back

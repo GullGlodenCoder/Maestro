@@ -13,4 +13,3 @@ appId: dev.maestro.demo
 - eraseText: 7
 # Trailing space is intentional: erasing 7 chars from "hello maestro" (13) leaves "hello ".
 - assertVisible: "You typed: hello "
-- takeScreenshot: /tmp/maestro-demo/erase_text

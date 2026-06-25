@@ -19,4 +19,3 @@ appId: dev.maestro.demo
       text: "Orientation: portrait"
     timeout: 5000
 - assertVisible: "Orientation: portrait"
-- takeScreenshot: /tmp/maestro-demo/orientation

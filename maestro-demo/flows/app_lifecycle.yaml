@@ -29,4 +29,3 @@ appId: dev.maestro.demo
 - assertVisible:
     id: "result__text"
     text: "Launches: 1"
-- takeScreenshot: /tmp/maestro-demo/app_lifecycle

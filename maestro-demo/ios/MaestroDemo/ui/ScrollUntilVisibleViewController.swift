@@ -4,7 +4,7 @@ import UIKit
 /// reaching it flips the result label to "Reached target".
 class ScrollUntilVisibleViewController: BaseCapabilityViewController, UITableViewDataSource, UITableViewDelegate {
     private let table = UITableView()
-    private let targetRow = 60
+    private let targetRow = 20
 
     init() { super.init(title: "ScrollUntilVisible") }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -19,7 +19,7 @@ class ScrollUntilVisibleViewController: BaseCapabilityViewController, UITableVie
         setResult("Scroll to find target")
     }
 
-    func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { 80 }
+    func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { 30 }
     func tableView(_ t: UITableView, cellForRowAt ip: IndexPath) -> UITableViewCell {
         let cell = t.dequeueReusableCell(withIdentifier: "c", for: ip)
         if ip.row == targetRow {

@@ -13,4 +13,3 @@ appId: dev.maestro.demo
 - scrollUntilVisible: { element: { text: "AppLifecycle" } }
 - tapOn: "AppLifecycle"
 - assertVisible: "Launches: 1"
-- takeScreenshot: /tmp/maestro-demo-ios/app_lifecycle

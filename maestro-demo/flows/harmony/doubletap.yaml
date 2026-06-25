@@ -6,4 +6,3 @@ appId: dev.maestro.demo
 - doubleTapOn:
     id: "dtap__area"
 - assertVisible: "Double-tapped: 1"
-- takeScreenshot: /tmp/maestro-demo-harmony/doubletap

@@ -7,4 +7,3 @@ appId: dev.maestro.demo
     on:
       id: "pull__list"
 - assertVisible: "Refreshed: 1"
-- takeScreenshot: /tmp/maestro-demo-harmony/pull

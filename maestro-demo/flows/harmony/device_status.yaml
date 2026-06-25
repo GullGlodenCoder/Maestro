@@ -9,4 +9,3 @@ appId: dev.maestro.demo
 - assertVisible: "Location: not supported by the Maestro HarmonyOS driver"
 - assertVisible: "AirplaneMode: not supported by the Maestro HarmonyOS driver"
 - assertVisible: "Proxy: not supported by the Maestro HarmonyOS driver"
-- takeScreenshot: /tmp/maestro-demo-harmony/device_status

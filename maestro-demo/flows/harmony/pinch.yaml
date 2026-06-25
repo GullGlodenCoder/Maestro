@@ -7,4 +7,3 @@ appId: dev.maestro.demo
 - launchApp
 - tapOn: "Pinch"
 - assertVisible: "Pinch: unsupported by the Maestro HarmonyOS driver"
-- takeScreenshot: /tmp/maestro-demo-harmony/pinch

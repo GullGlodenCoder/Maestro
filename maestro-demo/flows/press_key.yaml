@@ -11,4 +11,3 @@ appId: dev.maestro.demo
 - assertVisible:
     id: "key__last"
     text: "Key: ENTER"
-- takeScreenshot: /tmp/maestro-demo/press_key

@@ -10,4 +10,3 @@ appId: dev.maestro.demo
     speed: 30
     waitToSettleTimeoutMs: 500
 - assertVisible: "Reached target"
-- takeScreenshot: /tmp/maestro-demo/suv

@@ -13,4 +13,3 @@ appId: dev.maestro.demo
     id: "vis__toggle"
 - assertVisible:
     id: "vis__target"
-- takeScreenshot: /tmp/maestro-demo/assert

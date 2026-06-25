@@ -11,7 +11,7 @@ import dev.maestro.demo.R
 class ScrollUntilVisibleActivity : BaseCapabilityActivity() {
 
     companion object {
-        private const val TARGET_POSITION = 59
+        private const val TARGET_POSITION = 20
         private const val VIEW_TYPE_NORMAL = 0
         private const val VIEW_TYPE_TARGET = 1
     }
@@ -24,7 +24,7 @@ class ScrollUntilVisibleActivity : BaseCapabilityActivity() {
         setResult("Waiting…")
 
         rv.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-            override fun getItemCount() = 100
+            override fun getItemCount() = 30
 
             override fun getItemViewType(position: Int) =
                 if (position == TARGET_POSITION) VIEW_TYPE_TARGET else VIEW_TYPE_NORMAL

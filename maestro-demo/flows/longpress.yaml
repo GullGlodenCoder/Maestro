@@ -4,4 +4,3 @@ appId: dev.maestro.demo
 - tapOn: "LongPress"
 - longPressOn: { id: "lp__area" }
 - assertVisible: "Long-pressed"
-- takeScreenshot: /tmp/maestro-demo/longpress

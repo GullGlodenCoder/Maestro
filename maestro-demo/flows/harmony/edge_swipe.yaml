@@ -9,4 +9,3 @@ appId: dev.maestro.demo
 - edgeSwipe:
     from: LEFT
 - assertVisible: "Edge swipes are consumed by the HarmonyOS system gesture layer"
-- takeScreenshot: /tmp/maestro-demo-harmony/edge

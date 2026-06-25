@@ -9,4 +9,3 @@ appId: dev.maestro.demo
 - extendedWaitUntil:
     visible: "Location: 37.78.*"
     timeout: 8000
-- takeScreenshot: /tmp/maestro-demo-ios/device_status

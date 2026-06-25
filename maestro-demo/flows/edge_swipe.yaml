@@ -4,4 +4,3 @@ appId: dev.maestro.demo
 - tapOn: "EdgeSwipe"
 - edgeSwipe: { from: LEFT }
 - assertVisible: "Edge: LEFT"
-- takeScreenshot: /tmp/maestro-demo/edge

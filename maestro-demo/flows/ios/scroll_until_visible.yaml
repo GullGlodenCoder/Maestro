@@ -5,4 +5,3 @@ appId: dev.maestro.demo
 - tapOn: "ScrollUntilVisible"
 - scrollUntilVisible: { element: { id: "suv__target" } }
 - assertVisible: "Reached target"
-- takeScreenshot: /tmp/maestro-demo-ios/suv

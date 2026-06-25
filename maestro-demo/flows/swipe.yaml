@@ -7,4 +7,3 @@ appId: dev.maestro.demo
     start: "50%,70%"
     end: "50%,30%"
 - assertVisible: "Swipe: UP"
-- takeScreenshot: /tmp/maestro-demo/swipe
